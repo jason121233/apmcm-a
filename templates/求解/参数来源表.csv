@@ -1,0 +1,6 @@
+变量名,符号,数值,单位,来源类型,来源明细,不确定度,是否参与敏感性
+特征长度,L,0.5,m,题给,赛题正文第 2 段,,否
+衰减系数,beta,0.25,1/m,文献,"Smith et al., 2019, Table 2",0.05,是
+热扩散系数,alpha,1.43e-7,m^2/s,手册,"Incropera, Fundamentals of Heat and Mass Transfer, Table A.6",,是
+图像位深,maxval,255,-,题给,附件为 8-bit PNG,,否
+PSNR口径,maxval_psnr,255,-,约定,本论文 §4.2 声明,,否

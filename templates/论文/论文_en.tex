@@ -1,0 +1,166 @@
+% ============================================================
+% APMCM A 题英文论文模板（apmcm-a skill v1.0）
+% 编译：xelatex 论文.tex  （连跑两遍，第二遍补齐交叉引用）
+% 规则：摘要必须在第一页；不设目录；图题在下、表题在上
+% 占位符 \ph{...} 必须全部替换，否则 verify_a.py 会判 FAIL
+% ============================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,array}
+\usepackage{caption,subcaption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,
+        numbers=left,numberstyle=\tiny,showstringspaces=false}
+
+% 占位宏：交付前必须替换（verify_a.py 检测 \ph{）
+\newcommand{\ph}[1]{\textcolor{red}{[#1]}}
+
+\title{\ph{Title: Model, Algorithm and Validation for APMCM Problem A}}
+\author{Team No. \ph{Aapmcm2600001}}
+\date{\ph{November 2026}}
+
+\begin{document}
+\maketitle
+
+% ---------------- Summary（第一页，必须） -------------
+\section*{Summary}
+\ph{One sentence restating the problem.} We develop \ph{model name} to address
+Problems 1--3. For Problem 1, \ph{method + why}. For Problem 2, \ph{method + why}.
+For Problem 3, \ph{method + why}.
+
+Key results: Problem 1 achieves \ph{24.31} dB PSNR and \ph{0.872} SSIM, which is
+\ph{+4.76} dB over the strongest baseline; Problem 2 predicts \ph{value with unit}
+with a relative error of \ph{2.3}\,\%; Problem 3 reduces \ph{objective} by
+\ph{12.5}\,\% under \ph{constraint}.
+
+Validation includes \ph{synthetic degradation test / analytic benchmark / grid
+independence (GCI = 1.3\,\%)} and a three-variant ablation. Sensitivity analysis
+shows that a $\pm$20\,\% perturbation of \ph{key parameter} changes the output by
+\ph{7.3}\,\%, while the ranking of candidate methods remains unchanged.
+
+\textbf{Keywords:} \ph{keyword1, keyword2, keyword3, keyword4}
+
+\newpage
+
+% ---------------- 1 Introduction -------------
+\section{Introduction}
+\subsection{Background}
+\ph{Two paragraphs: field context and why the problem matters. Cite 2--4 works.}
+
+\subsection{Problem Restatement}
+\ph{Restate the three tasks in your own words, each in one or two sentences.}
+
+\subsection{Our Work}
+\begin{itemize}[leftmargin=1.4em]
+  \item \ph{We formulate ... as ...}
+  \item \ph{We propose ... to handle ...}
+  \item \ph{We validate ... with ...}
+\end{itemize}
+
+% ---------------- 2 Assumptions and Notation -------------
+\section{Assumptions and Notation}
+\subsection{Assumptions}
+\begin{enumerate}[leftmargin=1.6em]
+  \item \ph{Assumption 1, followed by one sentence justifying it.}
+  \item \ph{Assumption 2 ...}
+  \item \ph{Assumption 3 ...}
+  \item \ph{Assumption 4 ...}
+\end{enumerate}
+
+\subsection{Notation}
+\begin{table}[htbp]
+\centering
+\caption{List of symbols.}
+\begin{tabular}{cll}
+\toprule
+Symbol & Meaning & Unit / Dimension \\
+\midrule
+\ph{$I(x)$} & \ph{observed image} & \ph{[-]} \\
+\ph{$J(x)$} & \ph{latent image} & \ph{[-]} \\
+\ph{$t(x)$} & \ph{transmission map} & \ph{[-]} \\
+\ph{$\beta$} & \ph{attenuation coefficient} & \ph{m$^{-1}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------- 3 Model -------------
+\section{Model Development}
+\subsection{Problem 1: \ph{short title}}
+\ph{Assumptions specific to P1; governing equations or algorithm; key derivation.}
+
+\begin{equation}
+  \ph{I(x) = J(x)\,t(x) + A\,\bigl(1 - t(x)\bigr)}, \qquad
+  \ph{t(x) = \exp(-\beta d(x))}.
+\end{equation}
+
+\subsection{Problem 2: \ph{short title}}
+\ph{Model, parameters, and solution procedure.}
+
+\subsection{Problem 3: \ph{short title}}
+\ph{Parameterization, objective, constraints, and solver settings.}
+
+% ---------------- 4 Results -------------
+\section{Results}
+\ph{For each problem: one table or figure, followed by at least two interpretive
+sentences. Report numbers with units and consistent significant digits.}
+
+\begin{table}[htbp]
+\centering
+\caption{Quantitative comparison on the test set.}
+\begin{tabular}{lccc}
+\toprule
+Method & PSNR (dB) & SSIM & Entropy (bit) \\
+\midrule
+Baseline A & \ph{24.31} & \ph{0.812} & \ph{7.05} \\
+Baseline B & \ph{25.02} & \ph{0.830} & \ph{7.18} \\
+Ours       & \ph{29.07} & \ph{0.872} & \ph{7.42} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------- 5 Validation -------------
+\section{Validation and Sensitivity Analysis}
+\subsection{Analytic / Synthetic Validation}
+\ph{Describe the known-answer test and the observed error or convergence order.}
+
+\subsection{Ablation Study}
+\ph{Remove one module at a time; report the metric drop and explain it.}
+
+\subsection{Grid Independence}
+\ph{Three meshes h, h/2, h/4; report observed order p and GCI.}
+
+\subsection{Sensitivity}
+\ph{OAT table plus tornado figure; give the flip threshold if any.}
+
+% ---------------- 6 Discussion -------------
+\section{Discussion}
+\subsection{Strengths}
+\ph{Two concrete strengths, each tied to evidence.}
+\subsection{Limitations}
+\ph{Two honest limitations and their impact on conclusions.}
+
+% ---------------- 7 Conclusion -------------
+\section{Conclusion}
+\ph{Three sentences: what was modeled, what was achieved (numbers), what it enables.}
+
+% ---------------- References -------------
+\begin{thebibliography}{99}
+\bibitem{ref1} \ph{Author, A. Title. \emph{Journal}, Year, Vol, Pages.}
+\bibitem{ref2} \ph{Author, B. \emph{Book Title}. Publisher, Year.}
+\end{thebibliography}
+
+% ---------------- Appendix -------------
+\appendix
+\section{Code}
+\ph{Attach the full runnable code. Prefer \texttt{lstinputlisting} over screenshots.}
+% \lstinputlisting[language=Python]{../求解/问题1/问题1_求解.py}
+
+\end{document}

@@ -1,0 +1,44 @@
+{
+  "$comment": "apmcm-a 阈值唯一来源。SKILL.md / 模型库 / scripts 只引用此处，冲突以此为准。",
+  "version": "1.0.0",
+  "compile": {
+    "runs": 2,
+    "maxErrorLines": 0,
+    "maxOverfull": 10,
+    "note": "xelatex 连跑 runs 遍；论文.log 中 '!' 开头错误行数 <= maxErrorLines；Overfull \\hbox 超过 maxOverfull 仅告警"
+  },
+  "numbers": {
+    "maxMismatch": 0,
+    "nearTolerance": 0.01,
+    "note": "摘要/正文/结论关键数字必须与 冻结数字.json 一致；nearTolerance 用于识别摘要中『同量级但差 1% 以内』的疑似改数，仅告警不阻断"
+  },
+  "figures": {
+    "minDpi": 300,
+    "minWidthPx": 900,
+    "minWidthPxNoDpi": 1800,
+    "note": "PNG 有效 DPI >= minDpi；无 DPI 元数据时按像素宽度 >= minWidthPxNoDpi 折算；宽度 < minWidthPx 仅告警"
+  },
+  "images": {
+    "minMethods": 3,
+    "psnrGainMin": 1.0,
+    "note": "A1 图像题至少 3 种方法（含基线与消融）；优于最强基线 PSNR 提升 < psnrGainMin 时须在论文解释"
+  },
+  "verification": {
+    "gridIndependenceMaxRelChange": 0.02,
+    "iterationResidualMax": 1e-4,
+    "agreementPassBelow": 0.1,
+    "agreementFailAbove": 0.3,
+    "note": "网格/步长加密相对变化 <= 2%；迭代残差 <= 1e-4；Phase 2.5 两路复算分歧率 <10% PASS / 10–30% 仲裁 / >30% 回退"
+  },
+  "review": {
+    "awardScore": 85,
+    "floor": 70,
+    "spreadRecheck": 20,
+    "seats": 3,
+    "note": "三席盲评：单席加权 >=85 为一等奖档；任一席 <70 不通过；同维席间极差 >20 需带证据重评"
+  },
+  "units": {
+    "minSymbolRows": 8,
+    "note": "符号与单位表至少 8 行，且每行给出量纲或单位"
+  }
+}

@@ -1,0 +1,108 @@
+% ============================================================
+% APMCM 中文赛项论文模板（apmcm-a skill v1.0）
+% 编译：xelatex 论文.tex（连跑两遍）
+% 需本机安装 ctex 宏包与中文字体（默认调用 fandol / 宋体）
+% 占位符 \ph{...} 必须全部替换
+% ============================================================
+\documentclass[11pt,a4paper,UTF8]{ctexart}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs,multirow,array}
+\usepackage{caption,subcaption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+\captionsetup{font=small,labelfont=bf}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,
+        numbers=left,numberstyle=\tiny,showstringspaces=false}
+
+\newcommand{\ph}[1]{\textcolor{red}{[#1]}}
+
+\title{\ph{论文标题：面向 A 题的模型、算法与验证}}
+\author{参赛队号 \ph{Aapmcm2600001}}
+\date{\ph{2026 年 11 月}}
+
+\begin{document}
+\maketitle
+
+\section*{摘要}
+\ph{一句话点题。}针对问题一，建立 \ph{模型名}，采用 \ph{方法}，得到
+\ph{关键数值 + 单位}；针对问题二，\ph{方法与结果}；针对问题三，\ph{方法与结果}。
+验证包括 \ph{解析解对照 / 网格无关性（GCI=1.3\%） / 消融实验}。敏感性分析表明
+\ph{关键参数} 变化 $\pm20\%$ 时输出变化 \ph{7.3\%}，方法排序不变。
+\textbf{关键词：}\ph{关键词1；关键词2；关键词3}
+
+\newpage
+
+\section{问题重述}
+\subsection{问题背景}
+\ph{两段背景，引用 2--4 篇文献。}
+\subsection{问题提出}
+\ph{用自己的话重述三个小问。}
+
+\section{模型假设与符号说明}
+\subsection{模型假设}
+\begin{enumerate}[leftmargin=1.6em]
+  \item \ph{假设一 + 一句合理性说明。}
+  \item \ph{假设二……}
+  \item \ph{假设三……}
+\end{enumerate}
+
+\subsection{符号说明}
+\begin{table}[htbp]
+\centering
+\caption{符号说明表}
+\begin{tabular}{cll}
+\toprule
+符号 & 含义 & 单位/量纲 \\
+\midrule
+\ph{$I(x)$} & \ph{观测图像} & \ph{[-]} \\
+\ph{$\beta$} & \ph{衰减系数} & \ph{m$^{-1}$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{模型建立与求解}
+\subsection{问题一：\ph{短标题}}
+\ph{假设、方程或算法、关键推导。}
+\begin{equation}
+  \ph{I(x) = J(x)\,t(x) + A\,(1 - t(x))}
+\end{equation}
+
+\subsection{问题二：\ph{短标题}}
+\ph{模型、参数与求解流程。}
+
+\subsection{问题三：\ph{短标题}}
+\ph{参数化方案、目标函数、约束与求解器设置。}
+
+\section{结果与分析}
+\ph{每问至少一表或一图，图后至少两句解读；数值带单位、有效位数统一。}
+
+\section{模型检验与敏感性分析}
+\subsection{验证}
+\ph{解析对照 / 合成退化 / 网格无关性。}
+\subsection{消融实验}
+\ph{逐模块删除并报指标变化。}
+\subsection{敏感性}
+\ph{OAT 表 + 龙卷风图 + 翻转阈值。}
+
+\section{模型评价与推广}
+\ph{优点两条、局限两条、推广一句。}
+
+\section{结论}
+\ph{三句话：建了什么、得到了什么数值、能用来做什么。}
+
+\begin{thebibliography}{99}
+\bibitem{ref1} \ph{作者. 题名[J]. 期刊, 年, 卷(期): 页码.}
+\bibitem{ref2} \ph{作者. 书名[M]. 出版地: 出版社, 年.}
+\end{thebibliography}
+
+\appendix
+\section{附录：代码}
+\ph{附完整可运行源码，优先用 \texttt{lstinputlisting} 引入 .py 文件。}
+
+\end{document}

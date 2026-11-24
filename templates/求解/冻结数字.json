@@ -1,0 +1,10 @@
+{
+  "$comment": "论文引用数字的唯一来源：key -> {value, unit, where}。摘要/正文/表格的数字必须与此完全一致。",
+  "psnr_input":   {"value": 18.42, "unit": "dB",  "where": "表 2 第一行"},
+  "psnr_ours":    {"value": 24.31, "unit": "dB",  "where": "表 2 第三行"},
+  "psnr_gain":    {"value": 5.89,  "unit": "dB",  "where": "摘要"},
+  "ssim_ours":    {"value": 0.872, "unit": "-",   "where": "表 2 第三行"},
+  "entropy_ours": {"value": 7.42,  "unit": "bit", "where": "表 2 第三行"},
+  "gci":          {"value": 1.3,   "unit": "%",   "where": "§5.3"},
+  "sens_beta":    {"value": 7.3,   "unit": "%",   "where": "§5.4"}
+}
