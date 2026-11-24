@@ -31,7 +31,7 @@ Phase 3 起。APMCM 英文赛默认英文；中文赛项可中文，但术语表
 Title
 Problem: one sentence.
 Method: model name + why (one sentence each for P1/P2/P3).
-Key results: P1 ... (24.31 dB → 29.07 dB, +4.76 dB); P2 ...; P3 ...
+Key results: P1 ... (25.02 dB → 29.07 dB, +4.05 dB over the strongest baseline); P2 ...; P3 ...
 Validation: synthetic degradation test (PSNR/SSIM), ablation (3 variants),
             grid independence (GCI = 1.3%).
 Sensitivity: ±20% in beta changes output by 7.3%, ranking unchanged.
@@ -43,7 +43,7 @@ Keywords: 4-6 terms.
 
 - **时态**：模型与算法用一般现在时（"The model assumes..."）；实验与结果用一般过去时（"We trained... The PSNR increased..."）；结论用现在时。
 - **术语统一**：全文一个词表。例：`image enhancement`（不用 `image boosting`）、`transmission map`（不用 `transmission figure`）、`design variable`（不用 `design parameter` 混用）。
-- **数字**：`12.3%`、`24.31 dB`、`0.872`；数字与单位之间空格（除 `%`、`°`）；千位分隔用 `,`；同一量有效位数全文一致。`from A to B (C, P%)` 必须满足 `C=A−B`、`P=C/A`，不能只改一个端点；`50.07%` 不能写成 `full/complete/100%`。
+- **数字**：`12.3%`、`24.31 dB`、`0.872`；数字与单位之间空格（除 `%`、`°`）；千位分隔用 `,`；同一量有效位数全文一致。`from A to B (C, P%)` 必须满足 `C=A−B`、`P=C/A`，不能只改一个端点；`50.07%` 不能写成 `full/fully/complete/completely/entire/entirely/100%`（中文同理：全部/完全/彻底/全面；`full rank`、`fully connected` 这类技术搭配不算）。
 - **溯源**：含 ≥12 个数的表、含 ≥3 个数的 `quote` 上方写 `% frozen-source: <path> sha256:<64hex>`；纯手填写 `% frozen-source: manual`。用 `scripts/freeze_stamp.py` 生成，别手抄哈希。
 - **图注**：`Figure 3: Comparison of dehazing results on the test set. (a) Input; (b) DCP; (c) Ours. The red box marks the enlarged region.`——先说什么图，再说子图，再说标记。
 - **表注**：表题在上（Table 1），图题在下（Figure 1）。
@@ -63,10 +63,10 @@ Keywords: 4-6 terms.
 ## 5. 常见陷阱（中式英语清单）
 
 - `This paper studies...` 全文每段都用，改成 `We model / We solve / The model ...`。
-- `The result is very good` → 给数字：`PSNR improves by 4.76 dB over DCP`。
+- `The result is very good` → 给数字：`PSNR improves by 4.05 dB over the strongest baseline`。
 - `Firstly... Secondly... Finally...` 堆砌，改用 `We first / then / finally` 或分句。
 - `can be seen from the figure that` 反复用，直接说现象：`Contrast is restored in (c)`。
-- 主谓不一致：`The results shows` → `shows/show`。
+- 主谓不一致：`The results shows` → `The results show`。
 - 冠词缺失：`we propose model` → `a model`。
 - 术语混用：`precision/accuracy`、`parameter/variable`、`simulate/emulate`。
 - 直译"综上所述" → `In summary` 可以，但别每节都收尾。

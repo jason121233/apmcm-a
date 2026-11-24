@@ -1,5 +1,60 @@
 # Changelog
 
+## v1.2.1 — 2026-11-25
+
+对 v1.2.0 的 42 个文件做全量深审，修规则冲突、实现与文档不一致、误报/漏报、模板示例数字不自洽。不改设计意图与目录结构。
+
+### Fixed
+
+- **门禁与规则不一致**
+  - `check_review` 原先比的是三席**加权总分**极差，而 SKILL/评分卡写的是"同维席间极差 >20"；改为逐维度比对极差。原先完全不看 `blocking`，现 `blocking` 非空直接 FAIL（评分卡 §3 的规定终于落地）。新增 `weighted_total` 与按权重重算差 >0.05、`verdict` 与档位不符、某维缺证据三条 WARN。
+  - 单席自评原来无合规出口（门禁固定要 3 份 seat）；新增 `--seats N`，`--seats 1` 显式声明单席自评并留 WARN，权重/阈值/blocking 照查。
+  - `数据核检表.md` 文档写"A1 与 A2/A5 都不能跳过"，门禁却不查、交付清单又写"附件多时必填"；统一为 `solve` 阶段起必查，文档同步。
+  - SKILL A3 写"≥3 组初值"，`thresholds.optimization.multistart=5`；统一为 ≥5。
+  - `SKILL.md` §9 航空一行标"完整"却排除 6-DOF/控制律，改为"部分"，与能力声明一致。
+- **consistency 判据缺陷**
+  - 表格溯源戳写在 `\begin{table}` 之后（表体内部）时认不出来 → 误报 FAIL：原先只看表前 8 行，且用来兜底的 `body` 已被剥掉注释，分支是死代码。现按原文表体判"有无戳"，按剥注释正文数"有几个数"。
+  - `50\,\%` 这类 LaTeX 细空格百分数认不出（`\,` 先被换成逗号）；`529{,}241.7` 这种大括号千分位也认不出。`_normalize` 先处理 `\,\%`，再处理 `\,` 与 `{,}`。
+  - `frozen-source` 的路径含空格时 `(\S+)` 截断 → 报"文件不存在"；改为以 ` sha256:` 作终止符。
+  - `full rank / full width / fully connected / entire domain` 等技术搭配与百分数同句会被判"绝对化措辞"；新增技术搭配豁免表 `_ABSOLUTE_EXEMPT`，判据本身的词表与文档对齐为 `full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面`（原先文档漏了 completely/entire/entirely/全面）。
+  - 原来 `rglob("*.tex")` 会把 `论文/` 下的旧草稿、备份一起检查 → 旧稿误报；现只查 `论文.tex` 及其 `\input`/`\include` 引用链，无主文件时才退回全部 `.tex`。
+  - 返回值新增 `issues` 完整列表，`verify_a.py --json` 把它放进 `extra`（原先 `detail` 只截前 3 条）。
+- **verify_a 其他**
+  - `check_numbers` 不剥千分位逗号：论文写 `134,827.6` 会被拆成 `134` 和 `827.6`，冻结值 `134827.6` 被误判"缺失"；也不剥 LaTeX 注释，注释里的数字能冒充正文。现两者都剥。摘要匹配补 `\section*{摘要}` 与 `abstract` 环境（中文模板原先退化为全文）。
+  - 模板残留数字表加入新示例值并移除只在表格行出现的基线值（`0.812/7.05` 等在真实结果 CSV 里太常见，会把正常的熵值判成模板残留）。
+  - `check_latex`：日志要求 `Rerun` / `Label(s) may have changed` 给 WARN。
+  - 用法说明里 `--root ..` 是错的（指向的是上一层，没有 `求解/`）；改为"`--root` 指向直接含 `求解/` 与 `论文/` 的那一层"。
+- **image_metrics.py**：`json.dumps` 把 PSNR=inf 写成非法的 `Infinity` → 递归清洗为 `null` 且 `allow_nan=False`；`--max-val<=0`、`--win<3`、`--methods` 缺名/重名现在报参数错误而不是崩或静默；尺寸不一致缩放前打印 `[WARN]`；`load_rgb` 用 `with` 关闭文件句柄；`Image.Resampling.BILINEAR`（Pillow ≥9.1）并兼容旧版；Wilcoxon 按图片名配对并剔除非有限值。
+- **模板示例数字不自洽**：英文摘要写"24.31 dB、+4.76 dB over the strongest baseline"，表格里最强基线却是 25.02、Ours 是 29.07，冻结文件 `psnr_ours` 又是 24.31。统一为 25.02 → 29.07、`psnr_gain=4.05`；冻结文件补 `psnr_baseline_a/psnr_baseline_best`，`claim映射表.csv`、论文 README、A11 消融示例、A13 示例同步。
+- **评分卡示例算错**：按权重重算 88/82/90/86/78/80/84 得 84.8，JSON 写的是 84.9；改正并附算式。
+- **模型库**
+  - A01：仍写"三类模板"、两张表缺 A4 行、"去 A02–A11" → 五类、补 A4、A02–A18。
+  - A08：`differential_evolution(constraints=(lambda ...))` 传裸函数在 scipy 里会报 `AttributeError`，改为 `NonlinearConstraint`；SA 段落"每个温度 ≥100 次扰动"与代码（每个温度一次扰动）不符，改为与代码一致的口径。
+  - A15：平板摩阻层流写 `C_f=1.328/√Re_x`（那是平板平均值），湍流却是局部值，口径混用；层流局部改为 `0.664/√Re_x`，文字注明平均值为 1.328。
+  - A04：sympy 零空间输出的"示例"加了"基向量顺序可能不同"；A04/A10/SKILL 的参数来源分级统一加入"手册"。
+  - A06：`bootstrap_ci` 全部拟合失败时 `np.percentile` 对空列表崩，加保护。
+  - A11：Richardson 的 f1/f2/f3 指代不清、"理论阶（显式 1/2）"含糊，改写；A12 `panel()` 的 `zoom` 参数未实现却写在文档里，补上放大行；A13 "The results shows → shows/show" 笔误改为 `show`。
+- **README 安装与快速开始**：`Copy-Item -Recurse .\apmcm-a <已存在目录>` 会套出 `apmcm-a\apmcm-a\`，改用 `robocopy /MIR /XD .git __pycache__`；"快速开始"原先把整个 `templates\论文` 拷进项目，两份未填的 `论文_en/zh.tex`（满屏 `\ph{}` 与示例数字）会落进 `论文/` 导致门禁必 FAIL，改为只拷要用的那一份并改名；论文 README 写 `\cref` 但模板没加载 `cleveref`，改为 `\ref`/`\eqref`。
+- **论文模板注释自伤门禁**（端到端测试抓到，v1.2.0 即存在）：头部说明里写"占位宏 / 占位符"，而门禁把"占位"列为残留词——用户规规矩矩替换完所有 `\ph{}` 仍会 FAIL；改为"红色方括号 / 红字宏"。英文模板注释里还有一个未闭合的 `\ph{）`，任何按括号配平做批量替换的脚本都会从这里吞掉后面一整段，改为 `\ph{...}`。
+- **求解脚本骨架**：`指标.csv` 的单位列恒为空，与"表头一律带单位"冲突；现在支持 `x` / `(x, "dB")` / `{"value", "unit"}` 三种写法并写入单位；轴标签可由 `out["xlabel"/"ylabel"]` 给出并要求带单位；无曲线时不再调用空 `legend()`。
+- **SKILL.md frontmatter**：dsh 规范只允许 `name/description/license/allowed-tools/metadata`，`version/updated/tags` 原先平铺在顶层会被校验器判 "Unexpected key(s)"；移入 `metadata:`，并补全 tags。
+
+### Changed
+
+- `values/thresholds.json`：`$comment` 说明 `[gate]` 键由门禁执行、其余为写作口径（`optimization.*`、`fitting.*`、`verification.*` 等原先声明了却没人读，现在明说）；各段 `note` 与实现对齐。
+- `templates/求解/数据核检表.md` §5 与 `SKILL.md` §3 的 consistency 说明按代码行为重写（戳的位置、豁免词、`\input` 范围、Tectonic `--keep-logs`）。
+- 两套论文模板加溯源戳示范注释与 `--keep-logs` 编译说明。
+
+### Verified
+
+- `python -m unittest discover -s scripts/tests -p test_consistency.py`：35/35 PASS（新增 15 项：技术搭配豁免、`\,\%`、`{,}` 千分位、表内戳、含空格路径、`\input` 引用链、旧草稿不查、整数舍入、11 个数边界、精度不符等）。
+- 端到端：按"快速开始"从**新模板**搭工程 → 跑求解骨架（无 matplotlib，走 Pillow 兜底出图）→ Tectonic `--keep-logs` 编译 → `verify_a.py` 四阶段全部 exit 0。反例按预期：`blocking` 非空 → exit 1；同维极差 30 与声明的 `weighted_total` 偏 0.5 → 两条 WARN、exit 0；冻结 `134827.6` 而论文写 `134,827.6` → PASS，删掉该句 → FAIL；`fully … 50.07%` → consistency FAIL；单席不带 `--seats 1` → FAIL，带 → exit 0 + WARN。
+- 两套模板用 Tectonic 0.17 编译：英文（替换占位后）exit 0，中文 3 页、`!` 错误 0 行、Overfull 0。
+- `image_metrics.py`：单图、批处理（完全相同图 PSNR=inf → JSON `null`，不含 `Infinity`）、尺寸不一致给 WARN、`--max-val 255` 与 `--max-val 1` 结果逐位相等；`--max-val 0` / `--win 1` / `--methods` 缺 `=` 均 exit 2。
+- 模型库 18 篇的全部 ```python 代码块 `compile()` 语法检查 0 错误；A15 层流局部摩阻实跑 `C_f=6.64e-4 @ Re_x=1e6`。
+- 旧合成工程 A1 / A5 / A2（补上现已必查的 `数据核检表.md`）`review` 阶段 exit 0；原 9 组反例（log/num/metrics/nofig/sym1/sym2/units2/ph/seat）仍全部 exit 1 且原因不变。
+- `SKILL.md` frontmatter 顶层键为 `name, description, metadata`，符合 dsh 技能校验器的白名单（本机无 PyYAML，按 `quick_validate.py` 的规则手工核对）。
+
 ## v1.2.0 — 2026-11-25
 
 同步 C 题 `verify_all` 的 `consistency` 规则到 A 题；`verify_a.py` 由九项扩为十项（新增 `consistency`）。

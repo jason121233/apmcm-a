@@ -1,26 +1,29 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# LaTeX build junk
+# LaTeX 中间产物（保留 论文.log：门禁要读）
 *.aux
-*.out
-*.toc
-*.synctex.gz
+*.bbl
+*.bcf
+*.blg
 *.fls
 *.fdb_latexmk
+*.lof
+*.loe
+*.lot
+*.nav
+*.out
+*.run.xml
+*.snm
+*.spl
+*.synctex.gz
+*.toc
+*.vrb
 *.xdv
 
-# OS
+# Python
+__pycache__/
+*.pyc
+
+# 自测/临时
+_selftest/
+*.tmp
 .DS_Store
 Thumbs.db
-desktop.ini
-
-# Editors
-.vscode/
-.idea/
-
-# Local scratch
-_selftest/

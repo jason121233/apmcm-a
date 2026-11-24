@@ -4,12 +4,12 @@
 APMCM A 题确定性门禁：产物齐全、占位残留、数字一致、跨位置一致性、图片 DPI、
 LaTeX 日志、符号单位表、A1 指标表、验证证据、三席评分卡。
 
-用法：
-  python verify_a.py --root . --phase paper
-  python verify_a.py --root .. --phase review --json
+用法（--root 指向"直接包含 求解/ 与 论文/ 的那一层"）：
+  python verify_a.py --root . --phase paper                 # 在项目目录内执行
+  python verify_a.py --root <题号> --phase review --json   # 在 PROJECT_ROOT 执行、产物下沉到 <题号>/
   python verify_a.py --root . --phase solve --allow-missing units
 
-退出码：0 全过 / 1 有阻断项 / 2 参数或工作区错误 / 3 缺依赖（结果未验证）
+退出码：0 全过 / 1 有阻断项 / 2 参数或工作区错误 / 3 缺依赖（结果未验证，不算通过）
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 try:
@@ -40,7 +41,9 @@ PLACEHOLDER_PATTERNS = [
     (r"待补|待填|待定|占位", "Chinese placeholder marker"),
     (r"lorem ipsum", "lorem ipsum sample text"),
 ]
-SAMPLE_NUMBERS = ["24.31", "0.872", "7.42", "5.89", "4.76"]
+# 论文模板摘要里的示例数字（假的）：出现在项目里且不在 冻结数字.json 中 → 判为模板残留。
+# 只收摘要级数字，不收表格行里的基线值（0.812/7.05 这类数在真实结果里太常见，会误杀）。
+SAMPLE_NUMBERS = ["24.31", "25.02", "29.07", "0.872", "7.42", "5.89", "4.76", "4.05"]
 
 
 def _load_cfg() -> dict:
@@ -58,10 +61,13 @@ def _load_cfg() -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return cfg
+    if not isinstance(data, dict):
+        return cfg
     for group, values in data.items():
         if group.startswith("$") or not isinstance(values, dict):
             continue
-        cfg.setdefault(group, {}).update({k: v for k, v in values.items() if not k.startswith("$")})
+        cfg.setdefault(group, {}).update({k: v for k, v in values.items()
+                                          if not k.startswith("$") and not k.startswith("note")})
     return cfg
 
 
@@ -89,8 +95,11 @@ class Report:
         self.items: list[dict] = []
         self.dep_missing = False
 
-    def add(self, check: str, level: str, message: str, path: str = "") -> None:
-        self.items.append({"check": check, "level": level, "message": message, "path": path})
+    def add(self, check: str, level: str, message: str, path: str = "", extra: Any = None) -> None:
+        item: dict = {"check": check, "level": level, "message": message, "path": path}
+        if extra:
+            item["extra"] = extra
+        self.items.append(item)
 
     def fails(self) -> list[dict]:
         return [i for i in self.items if i["level"] == "FAIL"]
@@ -119,6 +128,7 @@ def check_artifacts(root: Path, phase: str, allow_missing: list[str], rep: Repor
     need_any(["求解/模型推导/框架设计.md", "求解/框架设计.md"], "phase0 framework")
     if PHASES[phase] >= PHASES["solve"]:
         need_any(["求解/模型推导/问题*_数学推导.md", "求解/问题*_数学推导.md"], "per-problem derivation")
+        need_any(["求解/数据核检表.md"], "data check table")
         need_any(["求解/符号与单位表.md"], "symbol & unit table")
         need_any(["求解/参数来源表.csv"], "parameter source table")
         need_any(["求解/冻结数字.json"], "frozen numbers")
@@ -133,12 +143,13 @@ def check_artifacts(root: Path, phase: str, allow_missing: list[str], rep: Repor
             rep.add("artifacts", "WARN", "compile exempted by --allow-missing compile")
         else:
             need_any(["论文/*.pdf"], "paper .pdf")
-            need_any(["论文/*.log"], "compile log")
+            need_any(["论文/*.log"], "compile log (Tectonic: add --keep-logs)")
     if PHASES[phase] >= PHASES["review"]:
         seats = project_files(root, "审稿/seat-*.json")
         need = int(CFG["review"]["seats"])
         if len(seats) >= need:
-            rep.add("artifacts", "PASS", f"review scorecards: {len(seats)}")
+            rep.add("artifacts", "PASS", f"review scorecards: {len(seats)}" +
+                   (" (single-seat mode)" if need < 2 else ""))
         else:
             rep.add("artifacts", "FAIL", f"need {need} seat scorecards, found {len(seats)}")
         need_any(["审稿/修复记录.md", "审稿/*修复*.md"], "fix log")
@@ -166,6 +177,7 @@ def check_placeholders(root: Path, rep: Report) -> None:
 
 
 def load_frozen(root: Path) -> dict[str, float]:
+    """读 求解/冻结数字.json：key -> number 或 key -> {value, unit, where}。"""
     path = root / "求解" / "冻结数字.json"
     if not path.is_file():
         return {}
@@ -173,18 +185,27 @@ def load_frozen(root: Path) -> dict[str, float]:
         data = json.loads(read_text(path))
     except json.JSONDecodeError:
         return {}
+    if not isinstance(data, dict):
+        return {}
     out = {}
     for k, v in data.items():
-        if k.startswith("$"):
+        if str(k).startswith("$"):
             continue
         if isinstance(v, dict) and "value" in v:
             try:
                 out[k] = float(v["value"])
             except (TypeError, ValueError):
                 continue
-        elif isinstance(v, (int, float)):
+        elif isinstance(v, (int, float)) and not isinstance(v, bool):
             out[k] = float(v)
     return out
+
+
+def _numeric_tokens(text: str) -> list[float]:
+    """抽出正文里的数字；先剥千分位逗号（134,827.6 → 134827.6），再剥 LaTeX 注释行尾。"""
+    text = "\n".join(re.sub(r"(?<!\\)%.*$", "", line) for line in text.splitlines())
+    text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
+    return [float(t) for t in re.findall(r"[+-]?\d+(?:\.\d+)?", text)]
 
 
 def check_numbers(root: Path, rep: Report, allow_missing: list[str]) -> None:
@@ -201,13 +222,13 @@ def check_numbers(root: Path, rep: Report, allow_missing: list[str]) -> None:
         return
     corpus = "\n".join(read_text(p) for p in tex_files)
     summary = corpus
-    m = re.search(r"\\section\*\{Summary\}(.*?)(?:\\section|\\newpage)", corpus, flags=re.S | re.I)
+    m = re.search(r"\\section\*\{(?:Summary|摘要)\}(.*?)(?:\\section|\\newpage)", corpus, flags=re.S | re.I)
     if not m:
         m = re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", corpus, flags=re.S | re.I)
     if m:
         summary = m.group(1)
-    tokens = [float(t) for t in re.findall(r"[+-]?\d+(?:\.\d+)?", corpus)]
-    summary_tokens = [float(t) for t in re.findall(r"[+-]?\d+(?:\.\d+)?", summary)]
+    tokens = _numeric_tokens(corpus)
+    summary_tokens = _numeric_tokens(summary)
     missing, near = [], []
     for key, val in frozen.items():
         if val == 0:
@@ -225,7 +246,8 @@ def check_numbers(root: Path, rep: Report, allow_missing: list[str]) -> None:
             if 0 < abs(t - val) / abs(val) <= float(CFG["numbers"]["nearTolerance"]):
                 near.append(f"summary {t:g} vs frozen {key}={val:g}")
     if missing:
-        rep.add("numbers", "FAIL", "values missing from paper: " + "; ".join(missing[:8]))
+        rep.add("numbers", "FAIL", "values missing from paper: " + "; ".join(missing[:8])
+                + (f" …(+{len(missing) - 8})" if len(missing) > 8 else ""))
     else:
         rep.add("numbers", "PASS", f"{len(frozen)} frozen values all found in paper")
     if near:
@@ -278,7 +300,7 @@ def check_latex(root: Path, rep: Report, allow_missing: list[str]) -> None:
         return
     logs = sorted(project_files(root, "论文/*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
     if not logs:
-        rep.add("latex", "FAIL", "no compile log under 论文/ (compile first: xelatex 论文.tex twice)")
+        rep.add("latex", "FAIL", "no compile log under 论文/ (xelatex 论文.tex twice; Tectonic needs --keep-logs)")
         return
     text = read_text(logs[0])
     errors = [ln for ln in text.splitlines() if ln.startswith("!")]
@@ -290,6 +312,8 @@ def check_latex(root: Path, rep: Report, allow_missing: list[str]) -> None:
         rep.add("latex", "PASS", f"{len(errors)} error line(s) starting with '!'")
     if undefined:
         rep.add("latex", "FAIL", f"{len(undefined)} undefined reference/citation")
+    if re.search(r"Rerun to get cross-references right|Label\(s\) may have changed", text):
+        rep.add("latex", "WARN", "log asks for a rerun: compile once more so references settle")
     if overfull > int(CFG["compile"]["maxOverfull"]):
         rep.add("latex", "WARN", f"{overfull} overfull hboxes; check column widths")
 
@@ -328,6 +352,8 @@ def check_units(root: Path, rep: Report, allow_missing: list[str]) -> None:
 def detect_type(root: Path) -> str:
     path = root / "求解" / "模型推导" / "框架设计.md"
     if not path.is_file():
+        path = root / "求解" / "框架设计.md"
+    if not path.is_file():
         return ""
     m = re.search(r"题型\s*[:：]\s*(A[1-5])", read_text(path))
     return m.group(1) if m else ""
@@ -341,18 +367,18 @@ def check_metrics(root: Path, rep: Report) -> None:
     csvs = project_files(root, "求解/**/结果/*.csv")
     good = []
     for p in csvs:
-        head = read_text(p).splitlines()[:1]
-        if not head:
+        lines = read_text(p).splitlines()
+        if not lines:
             continue
-        header = head[0].lower()
+        header = lines[0].lower().replace("\ufeff", "")
         if "psnr" in header and "ssim" in header:
-            rows = [ln for ln in read_text(p).splitlines()[1:] if ln.strip()]
+            rows = [ln for ln in lines[1:] if ln.strip()]
             if len(rows) >= int(CFG["images"]["minMethods"]):
                 good.append((p, len(rows)))
     if good:
         rep.add("metrics", "PASS", f"image metric table found: {rel(good[0][0], root)} ({good[0][1]} rows)")
     else:
-        rep.add("metrics", "FAIL", "A1/A4 requires a 指标.csv with PSNR+SSIM header and >=3 method rows")
+        rep.add("metrics", "FAIL", f"A1/A4 requires a 指标.csv with PSNR+SSIM header and >={CFG['images']['minMethods']} method rows")
 
 
 def check_evidence(root: Path, rep: Report) -> None:
@@ -381,59 +407,113 @@ def check_consistency(root: Path, rep: Report) -> None:
         return
     status = str(result.get("status", "FAIL"))
     detail = str(result.get("detail", ""))
+    issues = result.get("issues") or []
     if status == "N/A":
         rep.add("consistency", "SKIP", detail)
     elif status == "FAIL":
-        rep.add("consistency", "FAIL", detail)
+        rep.add("consistency", "FAIL", detail, extra=issues)
     else:
         rep.add("consistency", "PASS", detail)
 
 
+def _as_float(value: Any) -> float | None:
+    try:
+        if isinstance(value, bool):
+            return None
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def check_review(root: Path, rep: Report) -> None:
+    """三席评分卡：权重和=1、分数 0–100、单席阈值、blocking 直接 fail、同维席间极差。
+
+    判定口径与 templates/审稿/评分卡.md §3 一致：
+    - 任一席 blocking 非空 → FAIL（科学错误不因分数豁免）；
+    - 任一席 weighted_total < floor → FAIL；
+    - 声明的 weighted_total 与按权重重算差 >0.05 → WARN（评分卡自身数字要自洽）；
+    - 同一维度席间极差 > spreadRecheck → WARN，带证据重评、不取平均。
+    """
     seats = project_files(root, "审稿/seat-*.json")
     need = int(CFG["review"]["seats"])
+    floor = float(CFG["review"]["floor"])
+    award = float(CFG["review"]["awardScore"])
+    spread_limit = float(CFG["review"]["spreadRecheck"])
     if len(seats) < need:
         rep.add("review", "FAIL", f"need {need} seat scorecards, found {len(seats)}")
         return
-    totals = []
+    if need < 2:
+        rep.add("review", "WARN", "single-seat mode declared on the command line (--seats 1): "
+                                  "three-seat blind review is downgraded to self-review; record this in 审稿/修复记录.md")
+    totals: list[float] = []
+    per_dim: dict[str, list[float]] = {}
     for p in seats[:need]:
         try:
             data = json.loads(read_text(p))
         except json.JSONDecodeError as exc:
             rep.add("review", "FAIL", f"invalid JSON: {exc}", rel(p, root))
             continue
+        if not isinstance(data, dict):
+            rep.add("review", "FAIL", "seat file must be a JSON object", rel(p, root))
+            continue
+        seat = str(data.get("seat", p.stem))
         dims = data.get("dimensions", {})
-        if not dims:
+        if not isinstance(dims, dict) or not dims:
             rep.add("review", "FAIL", "dimensions missing", rel(p, root))
             continue
-        wsum = sum(float(d.get("weight", 0)) for d in dims.values())
-        scores = [float(d.get("score", -1)) for d in dims.values()]
+        weights = [_as_float(d.get("weight", 0)) if isinstance(d, dict) else None for d in dims.values()]
+        scores = [_as_float(d.get("score", -1)) if isinstance(d, dict) else None for d in dims.values()]
+        if any(w is None or s is None for w, s in zip(weights, scores)):
+            rep.add("review", "FAIL", f"seat {seat}: every dimension needs numeric score and weight", rel(p, root))
+            continue
+        wsum = sum(weights)
         if abs(wsum - 1.0) > 0.01:
-            rep.add("review", "FAIL", f"weights sum to {wsum:.2f}, need 1.00", rel(p, root))
+            rep.add("review", "FAIL", f"seat {seat}: weights sum to {wsum:.2f}, need 1.00", rel(p, root))
         if any(not 0 <= s <= 100 for s in scores):
-            rep.add("review", "FAIL", "score out of 0-100", rel(p, root))
-        total = sum(float(d.get("score", 0)) * float(d.get("weight", 0)) for d in dims.values())
+            rep.add("review", "FAIL", f"seat {seat}: score out of 0-100", rel(p, root))
+        total = sum(s * w for s, w in zip(scores, weights))
         totals.append(total)
-        if total < float(CFG["review"]["floor"]):
-            rep.add("review", "FAIL", f"seat {data.get('seat', p.stem)} weighted total {total:.1f} < {CFG['review']['floor']}")
-        elif total >= float(CFG["review"]["awardScore"]):
-            rep.add("review", "PASS", f"seat {data.get('seat', p.stem)} weighted total {total:.1f} (award band)")
+        for name, s in zip(dims, scores):
+            per_dim.setdefault(str(name), []).append(s)
+        for name, d in dims.items():
+            if isinstance(d, dict) and not str(d.get("evidence", "")).strip():
+                rep.add("review", "WARN", f"seat {seat}: dimension '{name}' has no evidence (评分卡要求每维一条)")
+
+        blocking = data.get("blocking") or []
+        if blocking:
+            rep.add("review", "FAIL", f"seat {seat}: blocking issue present -> fail regardless of score: "
+                                      f"{str(blocking[0])[:80] if isinstance(blocking, list) else str(blocking)[:80]}")
+        declared = _as_float(data.get("weighted_total"))
+        if declared is not None and abs(declared - total) > 0.05:
+            rep.add("review", "WARN", f"seat {seat}: declared weighted_total {declared:.1f} != recomputed {total:.1f}")
+        if total < floor:
+            rep.add("review", "FAIL", f"seat {seat} weighted total {total:.1f} < {floor:g}")
+        elif total >= award:
+            rep.add("review", "PASS", f"seat {seat} weighted total {total:.1f} (award band)")
         else:
-            rep.add("review", "PASS", f"seat {data.get('seat', p.stem)} weighted total {total:.1f} (pass band)")
-    if totals:
-        spread = max(totals) - min(totals)
-        if spread > float(CFG["review"]["spreadRecheck"]):
-            rep.add("review", "WARN", f"seat spread {spread:.1f} > {CFG['review']['spreadRecheck']}; recheck dimensions with evidence")
+            rep.add("review", "PASS", f"seat {seat} weighted total {total:.1f} (pass band)")
+        verdict = data.get("verdict")
+        expected = "fail" if total < floor else ("award" if total >= award else "pass")
+        if isinstance(verdict, str) and verdict.strip().lower() != expected:
+            rep.add("review", "WARN", f"seat {seat}: verdict '{verdict}' does not match band '{expected}'")
+    if len(totals) >= 2:
+        for name, vals in per_dim.items():
+            if len(vals) >= 2 and max(vals) - min(vals) > spread_limit:
+                rep.add("review", "WARN", f"dimension '{name}' seat spread {max(vals) - min(vals):.1f} > {spread_limit:g}; "
+                                          f"recheck with evidence, do not average")
 
 
 # ---------------------------------------------------------------- main
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="APMCM A-problem deterministic gates")
-    ap.add_argument("--root", default=".", help="project root (writable workspace)")
+    ap.add_argument("--root", default=".", help="project root: the directory that directly contains 求解/ and 论文/")
     ap.add_argument("--phase", default="paper", choices=list(PHASES))
     ap.add_argument("--json", nargs="?", const="-", default=None, help="write JSON report; no value = stdout")
     ap.add_argument("--allow-missing", nargs="*", default=[], choices=["compile", "numbers", "units", "figures"])
     ap.add_argument("--skip", nargs="*", default=[], choices=ALL_CHECKS, help="checks to skip")
+    ap.add_argument("--seats", type=int, default=None,
+                    help="override review.seats; use --seats 1 ONLY for a declared single-agent self-review "
+                         "(weights/floor/blocking checks still apply to that seat)")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
 
@@ -441,9 +521,15 @@ def main(argv: list[str] | None = None) -> int:
     if not root.is_dir():
         print(f"[ERROR] root not found: {root}", file=sys.stderr)
         return 2
+    if args.seats is not None:
+        if args.seats < 1:
+            print("[ERROR] --seats must be >= 1", file=sys.stderr)
+            return 2
+        CFG["review"]["seats"] = args.seats
     if not (root / "求解").is_dir() and not (root / "论文").is_dir():
-        print(f"[ERROR] {root} does not look like a project (no 求解/ or 论文/); "
-              f"pass --root .. if products live one level up", file=sys.stderr)
+        print(f"[ERROR] {root} does not look like a project (no 求解/ or 论文/). "
+              f"--root must point at the directory that directly contains 求解/ and 论文/ "
+              f"(use --root <题号> when products live one level down)", file=sys.stderr)
         return 2
 
     rep = Report()

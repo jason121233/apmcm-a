@@ -1,21 +1,25 @@
 """跨位置一致性检查（A 题版）— 把"表/引文/措辞与最新产物不同步"变成可判定规则。
 
-六个判据：
-1. **绝对化措辞**：``full/fully/complete/100%/全部/完全/彻底`` 与 0<p<95 的
-   百分数同句 → FAIL（"full electrification" 标在 50.07% 上就是这一类）；
+六个判据（编号与 SKILL.md / README / CHANGELOG 一致）：
+1. **绝对化措辞**：``full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面``
+   与 0<p<95 的百分数同句 → FAIL（"full electrification" 标在 50.07% 上就是这一类）。
+   技术搭配不算绝对化：``full rank / full width / fully connected / complete graph /
+   entire domain`` 等（见 ``_ABSOLUTE_EXEMPT``），避免机理与优化论文被误杀。
 2. **区间算术**：``from A to B (C, P%)`` 必须满足 ``C≈A−B`` 且 ``P≈C/A``；
-   旧数、手改单个端点都会在这里露出来；
+   旧数、手改单个端点都会在这里露出来。
 3. **生成物溯源**：``% frozen-source: <path> sha256:<64hex>`` 的哈希必须与
-   源文件当前内容一致——表/引文是旧副本时源文件已变、哈希不匹配；
-4. **数字表格**：``table`` / ``table*`` / ``longtable`` 内含 ≥12 个数时必须
+   源文件当前内容一致——表/引文是旧副本时源文件已变、哈希不匹配。
+4. **手抄引文**：``quote`` 块里出现 ≥3 个"带千分位/小数"的数却没有
+   ``frozen-source`` 声明 → FAIL（提醒改用 ``\\lstinputlisting`` 或补戳）。
+5. **数字表格**：``table`` / ``table*`` / ``longtable`` 内含 ≥12 个数时必须
    写 ``frozen-source``（可带 sha256）或显式 ``manual``，否则 FAIL；
-5. **手抄引文**：``quote`` 块里出现 ≥3 个"带千分位/小数"的数却没有
-   ``frozen-source`` 声明 → FAIL（提醒改用 ``\\lstinputlisting`` 或补戳）；
+   戳写在表前 8 行内或表体内部都算。
 6. **claim 映射表**：``letter_claims.csv`` / ``表18_信函数字核对.csv`` /
    ``claim映射表.csv`` 的"信中数字"必须与冻结键一致；``133,284 t CO2``
    对 ``Q5.co2_saved_t=134827.6`` 会直接报不符。
 
-只读论文.tex（含分章 \\input 文件），不改任何文件。
+只读论文主文件及其 ``\\input``/``\\include`` 引用的分章文件，不改任何文件；
+未被主文件引用的旧草稿不参与检查。
 """
 
 from __future__ import annotations
@@ -34,6 +38,15 @@ _ABSOLUTE = re.compile(
     r"|全部|完全|彻底|全面",
     re.IGNORECASE,
 )
+# 技术搭配豁免：这些短语里的 full/complete/entire 不是"完整性断言"
+_ABSOLUTE_EXEMPT = re.compile(
+    r"(?<![A-Za-z])full[- ]?(?:rank|width|order|resolution|scale|sample|batch|sweep|space"
+    r"|field[- ]?of[- ]?view)(?![A-Za-z])"
+    r"|(?<![A-Za-z])fully[- ]?(?:connected|convolutional|differentiable|implicit)(?![A-Za-z])"
+    r"|(?<![A-Za-z])complete[- ]?(?:graph|basis|square|pivot|convergence|link)(?![A-Za-z])"
+    r"|(?<![A-Za-z])entire[- ]?(?:domain|grid|interval|dataset)(?![A-Za-z])",
+    re.IGNORECASE,
+)
 _PERCENT = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*\\?%")
 
 # ── 判据 2：区间算术 ──────────────────────────────────────────────────
@@ -47,7 +60,8 @@ _FROM_TO_CN = re.compile(
 )
 
 # ── 判据 3/4/5：溯源与表格/引文 ──────────────────────────────────────
-_SOURCE_STAMP = re.compile(r"%\s*frozen-source:\s*(\S+)\s+sha256:([0-9a-fA-F]{64})")
+# 路径允许含空格（Windows 中文目录常见），以 " sha256:" 作终止符
+_SOURCE_STAMP = re.compile(r"%\s*frozen-source:\s*(.+?)\s+sha256:([0-9a-fA-F]{64})")
 _MANUAL_STAMP = re.compile(r"%\s*frozen-source:\s*manual\b", re.IGNORECASE)
 _RICH_NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+|\d+\.\d+")
 _CODE_BLOCK = re.compile(
@@ -59,6 +73,7 @@ _TABLE_BLOCK = re.compile(
     r"\\begin\{(?:table\*?|longtable)\}(.*?)\\end\{(?:table\*?|longtable)\}",
     re.DOTALL,
 )
+_INPUT_CMD = re.compile(r"\\(?:input|include)\s*\{([^}]+)\}")
 
 # ── 判据 6：claim 映射表 ──────────────────────────────────────────────
 _CLAIM_NUMBER = re.compile(r"[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?")
@@ -112,8 +127,17 @@ def _clean(text: str) -> str:
 
 
 def _normalize(text: str) -> str:
-    """把 LaTeX 的千分位 ``\\,`` 与不断行空格 ``~`` 换成普通字符（行数不变）。"""
-    return text.replace("\\,", ",").replace("~", " ")
+    """把 LaTeX 的千分位写法换成普通字符（行数不变）。
+
+    ``529{,}241.7`` / ``529\\,241.7`` → ``529,241.7``；``20\\,\\%`` → ``20\\%``
+    （先处理这一种，否则 ``\\,`` 变逗号后百分号就认不出来了）；``~`` → 空格。
+    """
+    return (
+        text.replace("{,}", ",")
+        .replace("\\,\\%", "\\%")
+        .replace("\\,", ",")
+        .replace("~", " ")
+    )
 
 
 def _line_of(text: str, offset: int) -> int:
@@ -125,12 +149,33 @@ def _to_float(literal: str) -> float:
 
 
 def _iter_tex_files(paper_dir: Path) -> list[Path]:
+    """主文件（论文.tex）优先，沿 ``\\input``/``\\include`` 追踪分章文件。
+
+    没有论文.tex 时退回目录下全部 .tex（兼容自定义主文件名）。
+    """
     main = paper_dir / "论文.tex"
-    files = [main] if main.is_file() else []
-    for path in sorted(paper_dir.rglob("*.tex")):
-        if path != main and path.is_file():
-            files.append(path)
-    return files
+    if not main.is_file():
+        return [p for p in sorted(paper_dir.rglob("*.tex")) if p.is_file()]
+    ordered, queue = [], [main]
+    while queue:
+        path = queue.pop(0)
+        if path in ordered or not path.is_file():
+            continue
+        ordered.append(path)
+        for name in _INPUT_CMD.findall(_read_text(path)):
+            name = name.strip()
+            target = None
+            for base in (paper_dir, path.parent):
+                candidate = base / name
+                for option in (candidate, candidate.with_suffix(".tex")):
+                    if option.is_file():
+                        target = option
+                        break
+                if target is not None:
+                    break
+            if target is not None:
+                queue.append(target)
+    return ordered
 
 
 def _sentences(text: str):
@@ -146,7 +191,7 @@ def _sentences(text: str):
 def _check_absolute(text: str, filename: str, maximum: float) -> list[str]:
     issues: list[str] = []
     for start, end in _sentences(text):
-        sentence = text[start:end]
+        sentence = _ABSOLUTE_EXEMPT.sub("", text[start:end])
         word = _ABSOLUTE.search(sentence)
         if not word:
             continue
@@ -188,7 +233,7 @@ def _check_sources(paper_dir: Path, text: str, filename: str) -> list[str]:
     issues: list[str] = []
     roots = [paper_dir, paper_dir.parent]
     for match in _SOURCE_STAMP.finditer(text):
-        raw_path, digest = match.group(1), match.group(2).lower()
+        raw_path, digest = match.group(1).strip(), match.group(2).lower()
         line = _line_of(text, match.start())
         target = None
         for root in roots:
@@ -231,7 +276,7 @@ def _flatten_numbers(node: Any, prefix: str, out: dict[str, float]) -> None:
 
     A 题模板的格式是 ``key -> {value, unit, where}``；遇到带 ``value`` 的对象
     时把值归到父键，而不是 ``key.value``，这样 claim 表可以直接写
-    ``psnr_ours`` / ``Q5.co2_saved_t``。
+    ``psnr_ours`` / ``Q5.co2_saved_t``。``$`` 开头的键是注释，不参与。
     """
     if isinstance(node, bool):
         return
@@ -240,6 +285,8 @@ def _flatten_numbers(node: Any, prefix: str, out: dict[str, float]) -> None:
         return
     if isinstance(node, dict):
         value = node.get("value")
+        if isinstance(value, bool):
+            return
         if isinstance(value, (int, float)):
             if prefix:
                 out[prefix] = float(value)
@@ -249,6 +296,8 @@ def _flatten_numbers(node: Any, prefix: str, out: dict[str, float]) -> None:
                 out[prefix] = float(value.strip().replace(",", ""))
             return
         for key, child in node.items():
+            if str(key).startswith("$"):
+                continue
             _flatten_numbers(child, f"{prefix}.{key}" if prefix else str(key), out)
         return
     if isinstance(node, str):
@@ -263,17 +312,19 @@ def _check_table_stamps(text: str, filename: str, minimum: int) -> list[str]:
 
     表格是"重算后最容易忘"的产物——q2.py 重跑、表没重新生成，旧行就留在
     论文里。要求作者对大表做一次显式选择：可溯源（哈希会校验）或承认手填。
+    溯源戳在注释里，所以判"有没有戳"必须看原文（表前 8 行或表体内部）；
+    判"有几个数"才用剥过注释的正文。
     """
     issues: list[str] = []
     for match in _TABLE_BLOCK.finditer(text):
-        body = _clean(match.group(1))
-        count = len(_CLAIM_NUMBER.findall(body))
+        raw_body = match.group(1)
+        count = len(_CLAIM_NUMBER.findall(_clean(raw_body)))
         if count < minimum:
             continue
         line = _line_of(text, match.start())
         prefix = text[: match.start()].splitlines()[-8:]
-        has_hash = any(_SOURCE_STAMP.search(item) for item in prefix) or _SOURCE_STAMP.search(body)
-        has_manual = any(_MANUAL_STAMP.search(item) for item in prefix) or _MANUAL_STAMP.search(body)
+        has_hash = any(_SOURCE_STAMP.search(item) for item in prefix) or bool(_SOURCE_STAMP.search(raw_body))
+        has_manual = any(_MANUAL_STAMP.search(item) for item in prefix) or bool(_MANUAL_STAMP.search(raw_body))
         if not (has_hash or has_manual):
             issues.append(
                 f"{filename}:{line} 表格含 {count} 个数字但未声明 frozen-source（重算后易残留旧行）"
@@ -310,7 +361,8 @@ def _check_claims(paper_dir: Path, thresholds: dict[str, Any] | None) -> list[st
             payload = json.loads(_read_text(path))
         except (OSError, ValueError):
             continue
-        _flatten_numbers(payload, "", frozen)
+        if isinstance(payload, dict):
+            _flatten_numbers(payload, "", frozen)
     if not frozen:
         return []
 
@@ -351,10 +403,10 @@ def check_consistency(
     thresholds: dict[str, Any] | None = None,
     workspace: Path | None = None,
 ) -> dict[str, Any]:
-    """跑六个判据，返回 ``{"id": "consistency", "status", "detail"}``。"""
+    """跑六个判据，返回 ``{"id", "status", "detail", "issues"}``。"""
     files = _iter_tex_files(paper_dir)
     if not files:
-        return {"id": "consistency", "status": "N/A", "detail": "无 论文.tex"}
+        return {"id": "consistency", "status": "N/A", "detail": "无 .tex 主文件", "issues": []}
 
     maximum = float(_threshold(thresholds, "absoluteMaxPercent", 95))
     tolerance = float(_threshold(thresholds, "arithmeticTolerancePct", 0.5))
@@ -378,4 +430,4 @@ def check_consistency(
         detail += ": " + "; ".join(issues[:3])
         if len(issues) > 3:
             detail += f" …(+{len(issues) - 3})"
-    return {"id": "consistency", "status": status, "detail": detail}
+    return {"id": "consistency", "status": status, "detail": detail, "issues": issues}

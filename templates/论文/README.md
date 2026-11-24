@@ -15,10 +15,10 @@
 
 - 摘要必须在第一页；**不设目录**（模板已无 `\tableofcontents`）。
 - 图题在下、表题在上；图内不放标题（标题只写 `\caption`）。
-- 正文用 `\cref` 或 `\ref` 做交叉引用，编号交给 LaTeX。
-- 占位符 `\ph{...}` 一律替换；`verify_a.py` 会检测残留并判 FAIL。
-- 模板里的示例数字（24.31 / 0.872 / 7.42 / +4.76 / 1.3%）是**假的**，必须换成 `求解/冻结数字.json` 里的真实值。
-- 含 ≥12 个数的表、含 ≥3 个数的 `quote`，上方必须写 `% frozen-source: <path> sha256:<64hex>` 或 `% frozen-source: manual`；用 `python "$SKILL_ROOT/scripts/freeze_stamp.py" 源文件` 生成，不能手算哈希。
+- 正文用 `\ref` / `\eqref` 做交叉引用，编号交给 LaTeX（模板未加载 `cleveref`；要用 `\cref` 需自行在 `hyperref` 之后加 `\usepackage{cleveref}`）。
+- 红色方括号 `\ph{...}` 一律替换；`verify_a.py` 会检测残留并判 FAIL。
+- 模板里的示例数字（29.07 / 25.02 / 0.872 / 7.42 / +4.05 / 1.3%）是**假的**，必须换成 `求解/冻结数字.json` 里的真实值；模板示例与模板冻结文件彼此自洽，是为了让你看清"摘要数字 = 冻结键"的对应关系。
+- 含 ≥12 个数的表、含 ≥3 个数的 `quote`，上方写 `% frozen-source: <path> sha256:<64hex>`；纯手填写 `% frozen-source: manual`。用 `python "$SKILL_ROOT/scripts/freeze_stamp.py" 源文件` 生成，不能手算哈希。
 
 ## 3. 编译
 
@@ -27,10 +27,10 @@ xelatex 论文.tex
 xelatex 论文.tex      # 第二遍补齐交叉引用与页码
 ```
 
-没有 xelatex 时可用 Tectonic（单文件、自动拉包）：
+没有 xelatex 时可用 Tectonic（单文件、自动拉包）。**门禁要读 `论文.log`，必须加 `--keep-logs`**：
 
 ```bash
-tectonic -X compile 论文.tex
+tectonic -X compile 论文.tex --keep-logs
 ```
 
 检查日志：`论文.log` 中以 `!` 开头的错误行必须为 0：

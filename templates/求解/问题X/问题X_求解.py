@@ -3,7 +3,10 @@
 复制到 求解/问题X/问题X_求解.py，然后：
 1. 填 solve() 里的模型；
 2. 保持 main() 的产物路径不变（结果/*.csv、图片/*.png）；
-3. 实际运行：python 问题X_求解.py，确认退出码为 0 且产物非空。
+3. 实际运行：python 问题X_求解.py，确认退出码为 0 且产物非空；
+4. solve() 返回 {'metrics': {...}, 'curves': {...}, 'xlabel': '...', 'ylabel': '...'}：
+   metrics 的值写成 x、(x, "dB") 或 {"value": x, "unit": "dB"}，单位列不留空（无量纲写 "[-]"）；
+   curves 为 {曲线名: y 数组}；轴标签必须带单位；图内不设标题。
 
 A5 离散题：结果另写 结果/路线.csv 或 结果/排产.csv，图片出 路径.png / 甘特图.png。
 依赖：numpy 必需；matplotlib 可选（缺失时用 Pillow 画简易折线图，保证门禁能拿到 PNG）。
@@ -38,14 +41,16 @@ def solve(data: dict) -> dict:
 
 
 def _plot_with_mpl(out: dict) -> None:
+    """门禁/草图用图：图内不设标题（标题交给 LaTeX \\caption）；轴标签带单位：out 可给 'xlabel'/'ylabel'。"""
     fig, ax = plt.subplots(figsize=(6.4, 4.0))
     for name, y in out.get("curves", {}).items():
         ax.plot(np.asarray(y), label=name, linewidth=1.2)
-    if not out.get("curves"):
+    if out.get("curves"):
+        ax.legend(frameon=False)
+    else:
         ax.text(0.5, 0.5, "no curve", ha="center", va="center")
-    ax.set_xlabel("x")
-    ax.set_ylabel("y")
-    ax.legend(frameon=False)
+    ax.set_xlabel(out.get("xlabel", "x"))
+    ax.set_ylabel(out.get("ylabel", "y"))
     fig.savefig(FIG_DIR / "曲线.png", dpi=300, bbox_inches="tight")
     plt.close(fig)
 
@@ -93,7 +98,14 @@ def save_outputs(out: dict) -> None:
         w = csv.writer(f)
         w.writerow(["metric", "value", "unit"])
         for k, v in metrics.items():
-            w.writerow([k, v, ""])
+            # 指标值可以写成 x、(x, "dB") 或 {"value": x, "unit": "dB"}；单位列不要留空（无量纲写 "[-]"）
+            if isinstance(v, dict):
+                v, unit = v.get("value"), str(v.get("unit", ""))
+            elif isinstance(v, (tuple, list)) and len(v) == 2:
+                v, unit = v[0], str(v[1])
+            else:
+                unit = ""
+            w.writerow([k, v, unit])
 
     if HAS_MPL:
         _plot_with_mpl(out)

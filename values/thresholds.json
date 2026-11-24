@@ -1,46 +1,46 @@
 {
-  "$comment": "apmcm-a 阈值唯一来源。SKILL.md / 模型库 / scripts 只引用此处，冲突以此为准。",
-  "version": "1.2.0",
+  "$comment": "apmcm-a 阈值唯一来源。SKILL.md / 模型库 / scripts 只引用此处，冲突以此为准。标注 [gate] 的键由 scripts/verify_a.py 自动执行；未标注的是写作/审查口径，门禁不自动校验，由三席评审核对。",
+  "version": "1.2.1",
   "compile": {
     "runs": 2,
     "maxErrorLines": 0,
     "maxOverfull": 10,
-    "note": "xelatex 连跑 runs 遍；论文.log 中 '!' 开头错误行数 <= maxErrorLines；Overfull \\hbox 超过 maxOverfull 仅告警"
+    "note": "[gate] 论文.log 中 '!' 开头错误行数 <= maxErrorLines；Overfull \\hbox 超过 maxOverfull 仅告警；日志要求 Rerun 时告警。runs 为约定（xelatex 连跑两遍，Tectonic 需加 --keep-logs 才会留下论文.log），门禁只查最终日志"
   },
   "numbers": {
     "maxMismatch": 0,
     "nearTolerance": 0.01,
-    "note": "摘要/正文/结论关键数字必须与 冻结数字.json 一致；nearTolerance 用于识别摘要中『同量级但差 1% 以内』的疑似改数，仅告警不阻断"
+    "note": "[gate] 摘要/正文/结论关键数字必须与 冻结数字.json 一致（缺失即 FAIL，等价于 maxMismatch=0）；比对前先剥千分位逗号与 LaTeX 注释。nearTolerance 用于识别摘要中『同量级但相对差 1% 以内』的疑似改数，仅告警不阻断"
   },
   "figures": {
     "minDpi": 300,
     "minWidthPx": 900,
     "minWidthPxNoDpi": 1800,
-    "note": "PNG 有效 DPI >= minDpi；无 DPI 元数据时按像素宽度 >= minWidthPxNoDpi 折算；宽度 < minWidthPx 仅告警"
+    "note": "[gate] PNG 有效 DPI >= minDpi；无 DPI 元数据时按像素宽度 >= minWidthPxNoDpi 折算；宽度 < minWidthPx 仅告警"
   },
   "images": {
     "minMethods": 3,
     "psnrGainMin": 1.0,
-    "note": "A1 图像题至少 3 种方法（含基线与消融）；优于最强基线 PSNR 提升 < psnrGainMin 时须在论文解释"
+    "note": "[gate] minMethods：A1/A4 指标.csv 至少 minMethods 行（含基线与消融），表头须含 PSNR 与 SSIM。psnrGainMin 为写作口径：优于最强基线 PSNR 提升 < psnrGainMin 时须在论文解释"
   },
   "verification": {
     "gridIndependenceMaxRelChange": 0.02,
     "iterationResidualMax": 1e-4,
     "agreementPassBelow": 0.1,
     "agreementFailAbove": 0.3,
-    "note": "网格/步长加密相对变化 <= 2%；迭代残差 <= 1e-4；Phase 2.5 两路复算分歧率 <10% PASS / 10–30% 仲裁 / >30% 回退"
+    "note": "写作/审查口径：网格/步长加密相对变化 <= 2%；迭代残差 <= 1e-4；Phase 2.5 两路复算分歧率 <10% PASS / 10–30% 仲裁 / >30% 回退。门禁只检查 求解/验证/ 是否有证据文件"
   },
   "optimization": {
     "gapTolerance": 0.02,
     "multistart": 5,
     "heuristicRuns": 10,
     "constraintViolation": 1e-6,
-    "note": "A3/A5 报最优/近优：相对 gap<=2%；连续局部法多起点>=5；启发式多种子>=10；约束违背<=1e-6"
+    "note": "写作/审查口径：A3/A5 报最优/近优时相对 gap<=2%；连续局部法多起点 >= 5（SKILL A3 初值敏感性同为 >= 5 组）；启发式多种子 >= 10；约束违背 <= 1e-6"
   },
   "fitting": {
     "cvFolds": 5,
     "minPointsPerParam": 5,
-    "note": "拟合至少 5 折 CV；样本数/参数个数 >=5，否则只做插值不报预测能力"
+    "note": "写作/审查口径：拟合至少 5 折 CV；样本数/参数个数 >= 5，否则只做插值不报预测能力"
   },
   "consistency": {
     "absoluteMaxPercent": 95,
@@ -48,17 +48,17 @@
     "quoteNumberThreshold": 3,
     "tableStampMinNumbers": 12,
     "claimFiles": ["letter_claims.csv", "表18_信函数字核对.csv", "claim映射表.csv", "claims.csv", "信中数字核对.csv"],
-    "note": "绝对化措辞不得与 <95% 的数值同句；from A to B (C, P%) 须满足 C≈A−B、P≈C/A；frozen-source 的 sha256 必须与源文件一致；≥3 个数的引文须声明溯源或改用 \\lstinputlisting；≥12 个数的表格须声明 frozen-source（可带 sha256）或 manual；claim 表的信中数字须等于冻结键"
+    "note": "[gate] 绝对化措辞（full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面）不得与 0–absoluteMaxPercent% 的数值同句，full rank/full width/fully connected 等技术搭配豁免；from A to B (C, P%) 须满足 C≈A−B、P≈C/A（容差 arithmeticTolerancePct）；frozen-source 的 sha256 必须与源文件一致；>=quoteNumberThreshold 个数的引文须声明溯源或改用 \\lstinputlisting；>=tableStampMinNumbers 个数的表格须声明 frozen-source（可带 sha256）或 manual，戳在表前 8 行内或表体内部均可；claimFiles 的信中数字须等于冻结键"
   },
   "review": {
     "awardScore": 85,
     "floor": 70,
     "spreadRecheck": 20,
     "seats": 3,
-    "note": "三席盲评：单席加权 >=85 为一等奖档；任一席 <70 不通过；同维席间极差 >20 需带证据重评"
+    "note": "[gate] 三席盲评：单席加权 >= awardScore 为一等奖档；任一席 < floor 或 blocking 非空即不通过；同一维度席间极差 > spreadRecheck 告警（带证据重评、不取平均）；声明的 weighted_total 与按权重重算不符告警；权重和须为 1.00"
   },
   "units": {
     "minSymbolRows": 8,
-    "note": "符号与单位表至少 8 行，且每行给出量纲或单位"
+    "note": "[gate] 符号与单位表至少 minSymbolRows 行数据，且每行单元格数与表头一致、单位/量纲列非空"
   }
 }
