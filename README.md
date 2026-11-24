@@ -22,7 +22,7 @@ apmcm-a/
 ├── templates/
 │   ├── 论文/              # 英文赛 / 中文赛项 LaTeX 模板 + 编译说明
 │   ├── 审稿/              # 三席盲评评分卡（含 JSON 结构）
-│   └── 求解/              # 框架设计、符号表、参数来源、冻结数字、脚本骨架
+│   └── 求解/              # 工程骨架：模型推导/、符号表、参数来源、冻结数字、问题X/求解.py
 ├── scripts/
 │   ├── verify_a.py        # 确定性门禁（8 项检查，退出码 0/1/2/3）
 │   └── image_metrics.py   # PSNR/SSIM/熵/AG/对比度/色彩丰富度 批处理
@@ -59,6 +59,8 @@ python "$env:USERPROFILE\.dsh\skills\apmcm-a\scripts\verify_a.py" --root <项目
 | review | 三席权重和=1、单席 <70 不通过 | 是（review 阶段） |
 
 退出码：`0` 全过 / `1` 阻断 / `2` 参数或目录错误 / `3` 缺依赖（结果未验证，**不算通过**）。
+
+检查按 `--phase` 逐级启用：`frame` 查产物与占位；`solve` 加查符号表、指标表、图片；`paper` 加查数字一致与 LaTeX 日志；`review` 加查三席评分卡；未到阶段的项记 SKIP。
 
 ## 图像指标批处理
 

@@ -50,7 +50,7 @@ def _plot_with_mpl(out: dict) -> None:
 
 
 def _plot_with_pil(out: dict) -> None:
-    """matplotlib 缺失时的兜底：手绘坐标框 + 折线，仅供门禁与占位，正式论文图请装 matplotlib。"""
+    """matplotlib 缺失时的兜底：手绘坐标框 + 折线，仅供门禁与草图，正式论文图请装 matplotlib。"""
     from PIL import Image, ImageDraw
 
     width, height, pad = 1600, 1000, 120

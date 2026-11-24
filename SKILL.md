@@ -68,6 +68,8 @@ python "$SKILL_ROOT/scripts/verify_a.py" --root . --phase review --json
 
 脚本启动时自动读 `$SKILL_ROOT/values/thresholds.json`（缺文件才退回内置默认值）；要改口径改 JSON，不要改脚本常量。`--json` 输出机读报告，便于多题汇总。
 
+门禁按阶段启用：`frame` 只查产物+占位；`solve` 加查符号表/指标表/图片；`paper` 加查数字一致/LaTeX 日志；`review` 加查三席评分卡。未到该阶段的检查标记 SKIP，不算失败。
+
 **2026 英文赛时间表**（北京时间 11/26 06:00 – 11/30 09:00，约 99 小时）：
 
 | 时间 | 任务 |

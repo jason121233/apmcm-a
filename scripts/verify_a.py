@@ -21,6 +21,8 @@ from pathlib import Path
 
 PHASES = {"frame": 1, "solve": 2, "paper": 3, "review": 4}
 ALL_CHECKS = ["artifacts", "placeholders", "numbers", "figures", "latex", "units", "metrics", "review"]
+MIN_PHASE = {"artifacts": "frame", "placeholders": "frame", "units": "solve", "metrics": "solve",
+             "figures": "solve", "numbers": "paper", "latex": "paper", "review": "review"}
 
 TEXT_SUFFIX = {".md", ".tex", ".csv", ".json", ".py", ".txt"}
 SKIP_DIRS = {".git", "__pycache__", "templates", "模型库", "scripts", "values", "node_modules"}
@@ -107,9 +109,9 @@ def check_artifacts(root: Path, phase: str, allow_missing: list[str], rep: Repor
         else:
             rep.add(check, "FAIL", f"missing required artifact: {label} ({' / '.join(patterns)})")
 
-    need_any(["求解/模型推导/框架设计.md"], "phase0 framework")
+    need_any(["求解/模型推导/框架设计.md", "求解/框架设计.md"], "phase0 framework")
     if PHASES[phase] >= PHASES["solve"]:
-        need_any(["求解/模型推导/问题*_数学推导.md"], "per-problem derivation")
+        need_any(["求解/模型推导/问题*_数学推导.md", "求解/问题*_数学推导.md"], "per-problem derivation")
         need_any(["求解/符号与单位表.md"], "symbol & unit table")
         need_any(["求解/参数来源表.csv"], "parameter source table")
         need_any(["求解/冻结数字.json"], "frozen numbers")
@@ -408,6 +410,9 @@ def main(argv: list[str] | None = None) -> int:
     for name, fn in checks:
         if name in args.skip:
             rep.add(name, "SKIP", "skipped by --skip")
+            continue
+        if PHASES[phase] < PHASES[MIN_PHASE[name]]:
+            rep.add(name, "SKIP", f"phase < {MIN_PHASE[name]}")
             continue
         fn()
 

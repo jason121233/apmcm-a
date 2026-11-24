@@ -17,7 +17,7 @@
 
 ### Verified
 
-- `verify_a.py`：合成样例工程（A1、10 行符号表、7 个冻结数字、3 行指标表、300 dpi 图、三席评分卡）在 `frame/solve/paper/review` 四阶段均退出 0；`\ph{}` 残留、LaTeX `!` 错误、指标表不足 3 行、缺 seat、数字不一致、缺图、符号表缺单位列、符号表不足 8 行等反例均退出 1 并命中预期检查项。
+- `verify_a.py`：合成样例工程（A1、10 行符号表、7 个冻结数字、3 行指标表、300 dpi 图、三席评分卡）在 `frame/solve/paper/review` 四阶段均退出 0；直接拷贝 `templates/求解` 的新工程在 `frame` 阶段 0 fail；`\ph{}` 残留、LaTeX `!` 错误、指标表不足 3 行、缺 seat、数字不一致、缺图、符号表缺单位列、符号表不足 8 行等反例均退出 1 并命中预期检查项。
 - `image_metrics.py`：单图与 `--ref/--methods` 批处理均通过，CSV/JSON 正常；`--max-val 1` 与 `255` 的 PSNR 一致；尺寸不一致时自动对齐。DSH runtime 无 scipy 时 Wilcoxon 降级为提示文本。
 - `templates/论文/`：`论文_en.tex`、`论文_zh.tex` 用 Tectonic 0.17 实测编译通过（各 3 页、0 error、0 Overfull hbox）。
 - `templates/求解/问题X_求解.py`：有/无 matplotlib 两种环境均能产出 `结果/指标.csv` 与 300 dpi `图片/曲线.png`。
