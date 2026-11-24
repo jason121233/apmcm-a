@@ -2,6 +2,8 @@
 
 APMCM（亚太杯）**A 题专用**求解技能：机理 / 图像 / 外形优化三类分型，配套指标口径、验证方式、英文论文模板与确定性门禁。
 
+私有仓库：<https://gitee.com/james-w/apmcm-a>（`master` 分支）。
+
 给 DSH（DeepSeek Harness）用；与通用技能 `ultramath` 互补——`ultramath` 管全竞赛通用流程，本技能管 A 题专属的判型、指标、验证与写作。
 
 ## 安装
