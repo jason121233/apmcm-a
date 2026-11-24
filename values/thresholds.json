@@ -1,6 +1,6 @@
 {
   "$comment": "apmcm-a 阈值唯一来源。SKILL.md / 模型库 / scripts 只引用此处，冲突以此为准。",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "compile": {
     "runs": 2,
     "maxErrorLines": 0,
@@ -29,6 +29,18 @@
     "agreementPassBelow": 0.1,
     "agreementFailAbove": 0.3,
     "note": "网格/步长加密相对变化 <= 2%；迭代残差 <= 1e-4；Phase 2.5 两路复算分歧率 <10% PASS / 10–30% 仲裁 / >30% 回退"
+  },
+  "optimization": {
+    "gapTolerance": 0.02,
+    "multistart": 5,
+    "heuristicRuns": 10,
+    "constraintViolation": 1e-6,
+    "note": "A3/A5 报最优/近优：相对 gap<=2%；连续局部法多起点>=5；启发式多种子>=10；约束违背<=1e-6"
+  },
+  "fitting": {
+    "cvFolds": 5,
+    "minPointsPerParam": 5,
+    "note": "拟合至少 5 折 CV；样本数/参数个数 >=5，否则只做插值不报预测能力"
   },
   "review": {
     "awardScore": 85,

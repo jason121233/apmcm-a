@@ -5,6 +5,7 @@
 2. 保持 main() 的产物路径不变（结果/*.csv、图片/*.png）；
 3. 实际运行：python 问题X_求解.py，确认退出码为 0 且产物非空。
 
+A5 离散题：结果另写 结果/路线.csv 或 结果/排产.csv，图片出 路径.png / 甘特图.png。
 依赖：numpy 必需；matplotlib 可选（缺失时用 Pillow 画简易折线图，保证门禁能拿到 PNG）。
 """
 from __future__ import annotations

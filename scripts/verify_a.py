@@ -2,7 +2,7 @@
 """apmcm-a :: verify_a.py
 
 APMCM A 题确定性门禁：产物齐全、占位残留、数字一致、图片 DPI、LaTeX 日志、
-符号单位表、A1 指标表、三席评分卡。
+符号单位表、A1 指标表、验证证据、三席评分卡。
 
 用法：
   python verify_a.py --root . --phase paper
@@ -20,9 +20,9 @@ import sys
 from pathlib import Path
 
 PHASES = {"frame": 1, "solve": 2, "paper": 3, "review": 4}
-ALL_CHECKS = ["artifacts", "placeholders", "numbers", "figures", "latex", "units", "metrics", "review"]
+ALL_CHECKS = ["artifacts", "placeholders", "numbers", "figures", "latex", "units", "metrics", "evidence", "review"]
 MIN_PHASE = {"artifacts": "frame", "placeholders": "frame", "units": "solve", "metrics": "solve",
-             "figures": "solve", "numbers": "paper", "latex": "paper", "review": "review"}
+             "figures": "solve", "numbers": "paper", "latex": "paper", "evidence": "paper", "review": "review"}
 
 TEXT_SUFFIX = {".md", ".tex", ".csv", ".json", ".py", ".txt"}
 SKIP_DIRS = {".git", "__pycache__", "templates", "模型库", "scripts", "values", "node_modules"}
@@ -302,6 +302,16 @@ def check_units(root: Path, rep: Report, allow_missing: list[str]) -> None:
     if not ("单位" in header or "量纲" in header):
         rep.add("units", "FAIL", "symbol table header lacks 单位/量纲 column")
         return
+    hdr_cells = [c.strip() for c in header.strip().strip("|").split("|")]
+    unit_idx = next((i for i, c in enumerate(hdr_cells) if "单位" in c or "量纲" in c), -1)
+    malformed = []
+    for ln in data_rows:
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if len(cells) != len(hdr_cells) or not cells[unit_idx]:
+            malformed.append(ln)
+    if malformed:
+        rep.add("units", "FAIL", f"{len(malformed)} symbol row(s) have wrong cell count or empty unit, e.g. {malformed[0][:80]}")
+        return
     if len(data_rows) < int(CFG["units"]["minSymbolRows"]):
         rep.add("units", "FAIL", f"symbol table has {len(data_rows)} rows, need >= {CFG['units']['minSymbolRows']}")
     else:
@@ -312,7 +322,7 @@ def detect_type(root: Path) -> str:
     path = root / "求解" / "模型推导" / "框架设计.md"
     if not path.is_file():
         return ""
-    m = re.search(r"题型\s*[:：]\s*(A[1-4])", read_text(path))
+    m = re.search(r"题型\s*[:：]\s*(A[1-5])", read_text(path))
     return m.group(1) if m else ""
 
 
@@ -336,6 +346,16 @@ def check_metrics(root: Path, rep: Report) -> None:
         rep.add("metrics", "PASS", f"image metric table found: {rel(good[0][0], root)} ({good[0][1]} rows)")
     else:
         rep.add("metrics", "FAIL", "A1/A4 requires a 指标.csv with PSNR+SSIM header and >=3 method rows")
+
+
+def check_evidence(root: Path, rep: Report) -> None:
+    files = [p for p in project_files(root, "求解/验证/**/*") if p.is_file()]
+    if files:
+        rep.add("evidence", "PASS", f"validation evidence: {len(files)} file(s)")
+    else:
+        rep.add("evidence", "WARN",
+                "求解/验证/ has no validation evidence "
+                "(A2: grid/analytic; A3: small-instance/feasibility; A5: brute-force/LP bound; A1: ablation)")
 
 
 def check_review(root: Path, rep: Report) -> None:
@@ -405,6 +425,7 @@ def main(argv: list[str] | None = None) -> int:
         ("latex", lambda: check_latex(root, rep, args.allow_missing)),
         ("units", lambda: check_units(root, rep, args.allow_missing)),
         ("metrics", lambda: check_metrics(root, rep)),
+        ("evidence", lambda: check_evidence(root, rep)),
         ("review", lambda: check_review(root, rep) if PHASES[phase] >= PHASES["review"] else rep.add("review", "SKIP", "phase < review")),
     ]
     for name, fn in checks:
