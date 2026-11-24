@@ -43,7 +43,8 @@ Keywords: 4-6 terms.
 
 - **时态**：模型与算法用一般现在时（"The model assumes..."）；实验与结果用一般过去时（"We trained... The PSNR increased..."）；结论用现在时。
 - **术语统一**：全文一个词表。例：`image enhancement`（不用 `image boosting`）、`transmission map`（不用 `transmission figure`）、`design variable`（不用 `design parameter` 混用）。
-- **数字**：`12.3%`、`24.31 dB`、`0.872`；数字与单位之间空格（除 `%`、`°`）；千位分隔用 `,`；同一量有效位数全文一致。
+- **数字**：`12.3%`、`24.31 dB`、`0.872`；数字与单位之间空格（除 `%`、`°`）；千位分隔用 `,`；同一量有效位数全文一致。`from A to B (C, P%)` 必须满足 `C=A−B`、`P=C/A`，不能只改一个端点；`50.07%` 不能写成 `full/complete/100%`。
+- **溯源**：含 ≥12 个数的表、含 ≥3 个数的 `quote` 上方写 `% frozen-source: <path> sha256:<64hex>`；纯手填写 `% frozen-source: manual`。用 `scripts/freeze_stamp.py` 生成，别手抄哈希。
 - **图注**：`Figure 3: Comparison of dehazing results on the test set. (a) Input; (b) DCP; (c) Ours. The red box marks the enlarged region.`——先说什么图，再说子图，再说标记。
 - **表注**：表题在上（Table 1），图题在下（Figure 1）。
 - **引用**：正文 `[3]` 或 `Author et al. [3]`；参考文献统一一种风格（IEEE 或 APA），不混用。

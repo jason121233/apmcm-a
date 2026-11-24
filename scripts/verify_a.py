@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """apmcm-a :: verify_a.py
 
-APMCM A 题确定性门禁：产物齐全、占位残留、数字一致、图片 DPI、LaTeX 日志、
-符号单位表、A1 指标表、验证证据、三席评分卡。
+APMCM A 题确定性门禁：产物齐全、占位残留、数字一致、跨位置一致性、图片 DPI、
+LaTeX 日志、符号单位表、A1 指标表、验证证据、三席评分卡。
 
 用法：
   python verify_a.py --root . --phase paper
@@ -19,10 +19,17 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from consistency import check_consistency as _check_consistency
+except ImportError:  # 单文件运行且 consistency.py 缺失时仍能给出可读失败
+    _check_consistency = None
+
 PHASES = {"frame": 1, "solve": 2, "paper": 3, "review": 4}
-ALL_CHECKS = ["artifacts", "placeholders", "numbers", "figures", "latex", "units", "metrics", "evidence", "review"]
+ALL_CHECKS = ["artifacts", "placeholders", "numbers", "figures", "latex", "units", "metrics", "evidence", "consistency", "review"]
 MIN_PHASE = {"artifacts": "frame", "placeholders": "frame", "units": "solve", "metrics": "solve",
-             "figures": "solve", "numbers": "paper", "latex": "paper", "evidence": "paper", "review": "review"}
+             "figures": "solve", "numbers": "paper", "latex": "paper", "evidence": "paper",
+             "consistency": "paper", "review": "review"}
 
 TEXT_SUFFIX = {".md", ".tex", ".csv", ".json", ".py", ".txt"}
 SKIP_DIRS = {".git", "__pycache__", "templates", "模型库", "scripts", "values", "node_modules"}
@@ -358,6 +365,30 @@ def check_evidence(root: Path, rep: Report) -> None:
                 "(A2: grid/analytic; A3: small-instance/feasibility; A5: brute-force/LP bound; A1: ablation)")
 
 
+def check_consistency(root: Path, rep: Report) -> None:
+    """跨位置一致性：绝对化措辞/区间算术/溯源哈希/引文/表格/claim 表。"""
+    if _check_consistency is None:
+        rep.add("consistency", "FAIL", "consistency.py 缺失，无法执行跨位置一致性检查")
+        return
+    paper_dir = root / "论文"
+    if not paper_dir.is_dir():
+        rep.add("consistency", "SKIP", "no 论文/ directory")
+        return
+    try:
+        result = _check_consistency(paper_dir, CFG, root)
+    except Exception as exc:  # noqa: BLE001 - 门禁要给出可读错误而不是崩栈
+        rep.add("consistency", "FAIL", f"consistency crashed: {exc}")
+        return
+    status = str(result.get("status", "FAIL"))
+    detail = str(result.get("detail", ""))
+    if status == "N/A":
+        rep.add("consistency", "SKIP", detail)
+    elif status == "FAIL":
+        rep.add("consistency", "FAIL", detail)
+    else:
+        rep.add("consistency", "PASS", detail)
+
+
 def check_review(root: Path, rep: Report) -> None:
     seats = project_files(root, "审稿/seat-*.json")
     need = int(CFG["review"]["seats"])
@@ -426,6 +457,7 @@ def main(argv: list[str] | None = None) -> int:
         ("units", lambda: check_units(root, rep, args.allow_missing)),
         ("metrics", lambda: check_metrics(root, rep)),
         ("evidence", lambda: check_evidence(root, rep)),
+        ("consistency", lambda: check_consistency(root, rep)),
         ("review", lambda: check_review(root, rep) if PHASES[phase] >= PHASES["review"] else rep.add("review", "SKIP", "phase < review")),
     ]
     for name, fn in checks:

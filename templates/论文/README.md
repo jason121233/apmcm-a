@@ -18,6 +18,7 @@
 - 正文用 `\cref` 或 `\ref` 做交叉引用，编号交给 LaTeX。
 - 占位符 `\ph{...}` 一律替换；`verify_a.py` 会检测残留并判 FAIL。
 - 模板里的示例数字（24.31 / 0.872 / 7.42 / +4.76 / 1.3%）是**假的**，必须换成 `求解/冻结数字.json` 里的真实值。
+- 含 ≥12 个数的表、含 ≥3 个数的 `quote`，上方必须写 `% frozen-source: <path> sha256:<64hex>` 或 `% frozen-source: manual`；用 `python "$SKILL_ROOT/scripts/freeze_stamp.py" 源文件` 生成，不能手算哈希。
 
 ## 3. 编译
 
