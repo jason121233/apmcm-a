@@ -87,12 +87,14 @@ _DEFAULT_CLAIM_NAMES = (
 
 
 def _read_text(path: Path) -> str:
-    for enc in ("utf-8", "utf-8-sig", "gbk"):
+    """UTF-8（兼容 BOM）→ GB18030 → GBK；行尾统一为 \\n（CRLF 会让锚点/逐字节比较跨机器分叉）。"""
+    for enc in ("utf-8", "utf-8-sig", "gb18030", "gbk"):
         try:
-            return path.read_text(encoding=enc)
+            text = path.read_text(encoding=enc)
         except (UnicodeDecodeError, LookupError):
             continue
-    return path.read_text(encoding="utf-8", errors="ignore")
+        return text.replace("\r\n", "\n").replace("\r", "\n")
+    return path.read_text(encoding="utf-8", errors="ignore").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _threshold(thresholds: dict[str, Any] | None, key: str, default: Any) -> Any:
@@ -148,10 +150,12 @@ def _to_float(literal: str) -> float:
     return float(literal.replace(",", "").replace("\\,", "").replace(" ", ""))
 
 
-def _iter_tex_files(paper_dir: Path) -> list[Path]:
+def iter_tex_files(paper_dir: Path) -> list[Path]:
     """主文件（论文.tex）优先，沿 ``\\input``/``\\include`` 追踪分章文件。
 
     没有论文.tex 时退回目录下全部 .tex（兼容自定义主文件名）。
+    ``\\input{0.摘要}`` 这类带点号的文件名不能用 ``Path.with_suffix``（会把
+    ``0.摘要`` 的后缀误判成 ``.摘要`` 并拼出 ``0.tex``），这里按字符串补 ``.tex``。
     """
     main = paper_dir / "论文.tex"
     if not main.is_file():
@@ -166,8 +170,7 @@ def _iter_tex_files(paper_dir: Path) -> list[Path]:
             name = name.strip()
             target = None
             for base in (paper_dir, path.parent):
-                candidate = base / name
-                for option in (candidate, candidate.with_suffix(".tex")):
+                for option in (base / name, Path(str(base / name) + ".tex")):
                     if option.is_file():
                         target = option
                         break
@@ -351,10 +354,16 @@ def _claim_columns(header: list[str]) -> tuple[int, int]:
 
 
 def _check_claims(paper_dir: Path, thresholds: dict[str, Any] | None) -> list[str]:
-    """claim 映射表的数值必须与冻结值一致（信中印旧数、产物是新数）。"""
+    """claim 映射表的数值必须与冻结值一致（信中印旧数、产物是新数）。
+
+    搜索范围只认 ``<工作区>/求解/``；没有 ``求解/`` 时只看论文目录本身。
+    不能退回 ``workspace.rglob``——论文放在 %TEMP% 或共享目录时，会把机器上
+    别的项目残留的 ``letter_claims.csv`` / ``冻结数字.json`` 当本项目产物，
+    报出并不存在的"冻结键不存在"。
+    """
     workspace = paper_dir.parent
     solve_dir = workspace / "求解"
-    search_root = solve_dir if solve_dir.is_dir() else workspace
+    search_root = solve_dir if solve_dir.is_dir() else paper_dir
     frozen: dict[str, float] = {}
     for path in sorted(search_root.rglob("冻结数字.json")):
         try:
@@ -404,7 +413,7 @@ def check_consistency(
     workspace: Path | None = None,
 ) -> dict[str, Any]:
     """跑六个判据，返回 ``{"id", "status", "detail", "issues"}``。"""
-    files = _iter_tex_files(paper_dir)
+    files = iter_tex_files(paper_dir)
     if not files:
         return {"id": "consistency", "status": "N/A", "detail": "无 .tex 主文件", "issues": []}
 

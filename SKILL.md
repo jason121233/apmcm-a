@@ -2,7 +2,7 @@
 name: apmcm-a
 description: "亚太杯 APMCM A 题专用求解技能——用户贴出 APMCM/亚太赛 A 题、要求做图像增强或识别、物理机理（流体/传热/结构/航空）、几何外形优化、路径规划/调度等离散优化、曲线拟合，或要按 A 题口径出结果、写英文论文、做评审时触发：先判型 A1 图像 / A2 机理 / A3 几何优化 / A4 混合 / A5 离散调度，再按五阶段门禁推进，指标口径与验证方式按 A 题加严。"
 metadata:
-  version: "1.2.1"
+  version: "1.2.2"
   updated: "2026-11"
   tags: [APMCM, 亚太杯, A题, 图像处理, 机理建模, 流体, 传热, 结构, 航空, 外形优化, 路径规划, 调度优化, 曲线拟合, 英文论文]
 ---
@@ -54,12 +54,12 @@ Phase 0 框架 → Phase 1 推导 → Phase 2 编码 → Phase 2.5 独立验算 
 |---|---|---|
 | 0 | `求解/模型推导/框架设计.md`：题型、核心量（≤3）、N 问递进表、命题树（≤2 层） | 四项齐全 |
 | 1 | 每题 `求解/模型推导/问题X_数学推导.md`：量纲、假设、方法理由与备选；`求解/数据核检表.md`：题给附件逐项登记（无附件也要写明"无附件"） | 每题一份 + 数据核检表（`solve` 阶段起门禁必查） |
-| 2 | `求解/问题X/问题X_求解.py` + `结果/*.csv` + `图片/*.png` | `py_compile` 通过 → **实际运行** → 产物非空 |
+| 2 | `求解/问题X/问题X_求解.py` + `结果/*.csv` + `图片/*.png` | 脚本语法可编译（`compile()`，不是 `py_compile` 落盘）→ **实际运行** → 产物非空（结果 CSV 至少 1 行数据，骨架桩 `raise NotImplementedError` 未替换即 FAIL） |
 | 2.5 | 独立验算（信息隔离，另起一路复算） | 分歧 <10% PASS；10–30% 证据仲裁；>30% 回退 Phase 2 |
 | 3 | `论文/论文.tex` → `论文/论文.pdf` | `xelatex` 连跑 2 遍，或 `tectonic -X compile 论文.tex --keep-logs`；`论文.log` 中 `^!` 错误行 = 0 |
-| 4 | `审稿/seat-{a,b,c}.json` + `审稿/修复记录.md` | 单席加权 ≥85 为一等奖档；任一席 <70 或 `blocking` 非空不通过；同维席间差 >20 重评（不取平均） |
+| 4 | `审稿/seat-{a,b,c}.json` + `审稿/修复记录.md` | 单席加权 ≥85 **且该席无单维 <70** 为一等奖档；任一席 <70 或 `blocking` 非空不通过；三席维度名必须一致；同维席间差 >20 重评（不取平均） |
 
-A2/A3/A5 的验证证据统一放 `求解/验证/`：A2 放网格/步长无关性、解析或守恒对照；A3 放小实例穷举/独立算法对照、约束可行性；A5 放暴力最优或 LP 下界、启发式多种子统计、可行性检查。Phase 3 前至少一份，缺失时门禁给 WARN。
+A2/A3/A5 的验证证据统一放 `求解/验证/`：A2 放网格/步长无关性、解析或守恒对照；A3 放小实例穷举/独立算法对照、约束可行性；A5 放暴力最优或 LP 下界、启发式多种子统计、可行性检查。Phase 3 前至少一份，缺失时门禁给 WARN。目录骨架与各型数据列见 `templates/求解/验证/README.md`（照抄时把示例列名换成你的量名；该 README 本身不算证据）。
 
 阈值唯一来源：`$SKILL_ROOT/values/thresholds.json`（本表与之冲突时以文件为准）。
 
@@ -72,11 +72,11 @@ python "$SKILL_ROOT/scripts/verify_a.py" --root . --phase review --json
 
 `--phase` 取 `frame|solve|paper|review`，逐级追加要求的产物；退出码 `0` 全过 / `1` 有阻断 / `2` 参数或工作区错误 / `3` 缺依赖（**3 不是通过**）。单智能体无法隔离三席时用 `--seats 1` 显式声明单席自评（权重、阈值、blocking 仍照查，并留一条 WARN），同时在修复记录写明。
 
-脚本启动时自动读 `$SKILL_ROOT/values/thresholds.json`（缺文件才退回内置默认值）；要改口径改 JSON，不要改脚本常量。JSON 里标 `[gate]` 的键由门禁执行，其余是写作/审查口径（如 `optimization.*`、`fitting.*`、`verification.*`），由三席评审核对，门禁不自动校验。`--json` 输出机读报告（`consistency` 的 FAIL 项带完整 `extra` 列表），便于多题汇总。
+脚本启动时自动读 `$SKILL_ROOT/values/thresholds.json`：文件**缺失**才静默用内置默认值；文件**存在但解析失败**（括号/逗号写错、顶层不是对象）会在 stderr 打 `[WARN]` 并在报告里加一条 `config` WARN，仍用默认值——绝不会因为 JSON 坏了就悄悄换口径。要改口径改 JSON，不要改脚本常量。JSON 里标 `[gate]` 的键由门禁执行，其余是写作/审查口径（如 `optimization.*`、`fitting.*`、`verification.*`），由三席评审核对，门禁不自动校验。`--json` 输出机读报告（`consistency` 的 FAIL 项带完整 `extra` 列表），便于多题汇总。
 
-门禁按阶段启用：`frame` 只查产物+占位；`solve` 加查数据核检表/符号表/指标表/图片；`paper` 加查数字一致/LaTeX 日志/验证证据/跨位置一致性；`review` 加查三席评分卡。未到该阶段的检查标记 SKIP，不算失败。
+门禁按阶段启用：`frame` 只查产物+占位；`solve` 加查数据核检表/符号表/指标表/图片，并对 `求解/**/*.py` 做语法检查、对结果 CSV 抽出至少一行数据；`paper` 加查数字一致/LaTeX 日志/验证证据/跨位置一致性；`review` 加查三席评分卡。未到该阶段的检查标记 SKIP，不算失败。数字核对只扫主文件及其 `\input` 链（没有 `论文.tex` 时退回全部 `.tex`），避免一份过期草稿把缺失的数字"补"上。
 
-> ⚠️ `consistency` 防的是“单个数字都对、两处不是同一个数”，六判据与 `scripts/consistency.py` 一一对应：① `full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面` 与 0–95% 的百分数同句（把 50.07% 说成 full electrification）；`full rank`、`full width`、`fully connected`、`entire domain` 这类技术搭配豁免。② `from A to B (C, P%)` 的端点、差值、降幅不闭合（改 A 忘 C），容差 0.5%。③ 表/引文上方 `% frozen-source: <path> sha256:<64hex>` 与源文件哈希不一致（旧副本），路径相对 `论文/` 或项目根、可含空格。④ `quote` 块含 ≥3 个带千分位/小数的数却没声明溯源（手抄与生成文件分叉）。⑤ 含 ≥12 个数的 `table` / `table*` / `longtable` 必须写 `frozen-source`（可带 sha256）或 `frozen-source: manual`，戳放在表前 8 行内或表体内部皆可，两者皆无即 FAIL。⑥ claim 映射表（`letter_claims.csv` / `表18_信函数字核对.csv` / `claim映射表.csv`）的“信中数字”与冻结键不符（按信中小数位四舍五入比对）。
+> ⚠️ `consistency` 防的是“单个数字都对、两处不是同一个数”，六判据与 `scripts/consistency.py` 一一对应：① `full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面` 与 0–95% 的百分数同句（把 50.07% 说成 full electrification）；`full rank`、`full width`、`fully connected`、`entire domain` 这类技术搭配豁免。② `from A to B (C, P%)` 的端点、差值、降幅不闭合（改 A 忘 C），容差 0.5%。③ 表/引文上方 `% frozen-source: <path> sha256:<64hex>` 与源文件哈希不一致（旧副本），路径相对 `论文/` 或项目根、可含空格。④ `quote` 块含 ≥3 个带千分位/小数的数却没声明溯源（手抄与生成文件分叉）。⑤ 含 ≥12 个数的 `table` / `table*` / `longtable` 必须写 `frozen-source`（可带 sha256）或 `frozen-source: manual`，戳放在表前 8 行内或表体内部皆可，两者皆无即 FAIL。⑥ claim 映射表（`letter_claims.csv` / `表18_信函数字核对.csv` / `claim映射表.csv`）的“信中数字”与冻结键不符（按信中小数位四舍五入比对）；搜索范围只认 `<工作区>/求解/`，没有 `求解/` 时只看 `论文/` 本身，绝不向兄弟目录递归（论文放在 %TEMP% 或共享目录时不会捞到别人项目的表）。
 >
 > 只检查主文件 `论文.tex` 及其 `\input`/`\include` 引用的分章文件；未被引用的旧草稿不参与。溯源码在项目根目录执行 `python "$SKILL_ROOT/scripts/freeze_stamp.py" 求解/问题2/结果/表5.csv"` 生成，粘在 `\begin{table}` / `\begin{quote}` 上一行；能整段嵌入生成文件的，优先 `\lstinputlisting` 而不是手抄。
 

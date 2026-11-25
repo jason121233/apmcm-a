@@ -4,7 +4,7 @@ APMCM（亚太杯）**A 题专用**求解技能：图像 / 物理机理（流体
 
 私有仓库：<https://gitee.com/james-w/apmcm-a>（`master` 分支）。
 
-给 DSH（DeepSeek Harness）用；与通用技能 `ultramath` 互补——`ultramath` 管全竞赛通用流程，本技能管 A 题专属的判型、指标、验证与写作。当前版本 **v1.2.1**（变更见 `CHANGELOG.md`）。
+给 DSH（DeepSeek Harness）用；与通用技能 `ultramath` 互补——`ultramath` 管全竞赛通用流程，本技能管 A 题专属的判型、指标、验证与写作。当前版本 **v1.2.2**（变更见 `CHANGELOG.md`）。
 
 ## 安装
 
@@ -26,13 +26,13 @@ apmcm-a/
 ├── templates/
 │   ├── 论文/              # 英文赛 / 中文赛项 LaTeX 模板 + 编译说明
 │   ├── 审稿/              # 三席盲评评分卡（含 JSON 结构）
-│   └── 求解/              # 工程骨架：模型推导/、符号表、数据核检、claim映射、参数来源、冻结数字、问题X/求解.py
+│   └── 求解/              # 工程骨架：模型推导/、符号表、数据核检、claim映射、参数来源、冻结数字、验证/（证据骨架）、问题X/求解.py
 ├── scripts/
 │   ├── verify_a.py        # 确定性门禁（10 项检查，退出码 0/1/2/3）
 │   ├── consistency.py     # 跨位置一致性六判据（绝对化/区间/溯源/引文/大表/claim）
 │   ├── freeze_stamp.py    # 生成 frozen-source 溯源戳
 │   ├── image_metrics.py   # PSNR/SSIM/熵/AG/对比度/色彩丰富度 批处理
-│   └── tests/             # consistency 35 项回归
+│   └── tests/             # consistency 39 项 + 包级自检 8 项
 └── values/thresholds.json # 阈值唯一来源
 ```
 
@@ -71,15 +71,17 @@ python "$env:USERPROFILE\.dsh\skills\apmcm-a\scripts\verify_a.py" --root <项目
 | metrics | A1/A4 必须有 PSNR+SSIM 的 ≥3 方法指标表 | 是 |
 | evidence | `求解/验证/` 是否有验证证据（网格/解析/暴力最优/gap/消融） | 否（WARN） |
 | consistency | 绝对化措辞、区间算术、frozen-source 哈希、引文/大表溯源、claim 映射表 | 是 |
-| review | 三席权重和=1、分数 0–100、任一席 <70 或 `blocking` 非空不通过 | 是（review 阶段） |
+| review | 三席权重和=1、分数 0–100、任一席 <70 或 `blocking` 非空不通过、三席维度名一致 | 是（review 阶段） |
 
-`review` 另有三条只告警不阻断：同一维度席间极差 >20（带证据重评，不取平均）；评分卡里声明的 `weighted_total` 与按权重重算差 >0.05；`verdict` 与档位不符；某维缺证据。
+`review` 另有只告警不阻断的几条：同一维度席间极差 >20（带证据重评，不取平均）；评分卡里声明的 `weighted_total` 与按权重重算差 >0.05；`verdict` 与档位不符；某维缺证据；总分≥85 但该席有一维 <70（按 pass 计）；两席评分向量完全相同（核对独立性）；`seat` 字段与文件名不符。分数线只发 award 档的**提示**，不代填分数。
 
 退出码：`0` 全过 / `1` 阻断 / `2` 参数或目录错误 / `3` 缺依赖（结果未验证，**不算通过**）。
 
-检查按 `--phase` 逐级启用：`frame` 查产物与占位；`solve` 加查数据核检表、符号表、指标表、图片；`paper` 加查数字一致、LaTeX 日志、验证证据与跨位置一致性；`review` 加查三席评分卡；未到阶段的项记 SKIP。
+检查按 `--phase` 逐级启用：`frame` 查产物与占位；`solve` 加查数据核检表、符号表、指标表、图片，并对解算脚本做语法检查（`求解/**/*.py` 用 `compile()` 编译，语法错或仍是 `raise NotImplementedError` 骨架即 FAIL）、要求结果 CSV 至少有一行数据；`paper` 加查数字一致、LaTeX 日志、验证证据与跨位置一致性；`review` 加查三席评分卡；未到阶段的项记 SKIP。
 
-`consistency` 的六个判据：`full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面` 不得与 0–95% 的百分数同句（`full rank`、`full width`、`fully connected`、`entire domain` 等技术搭配豁免）；`from A to B (C, P%)` 须满足 `C≈A−B`、`P≈C/A`（容差 0.5%）；`% frozen-source: <path> sha256:<64hex>` 必须与源文件一致；含 ≥3 个数的 `quote` 必须声明溯源；含 ≥12 个数的表必须写 `frozen-source`（可带 sha256）或 `frozen-source: manual`，戳在表前 8 行内或表体内部皆可；claim 映射表的"信中数字"必须等于冻结键。只检查 `论文.tex` 及其 `\input`/`\include` 引用的分章文件，未被引用的旧草稿不参与。溯源戳在项目根目录执行 `python "$env:USERPROFILE\.dsh\skills\apmcm-a\scripts\freeze_stamp.py" 求解\问题2\结果\表5.csv` 生成，粘在表/引文上一行。
+阈值文件缺失时用内置默认值（不报警）；文件存在但 JSON 坏了，会打 `[WARN]` 并在报告里加一条 `config` 告警，仍然用默认值——不会因为写错一个逗号就悄悄换掉判定口径。
+
+`consistency` 的六个判据：`full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面` 不得与 0–95% 的百分数同句（`full rank`、`full width`、`fully connected`、`entire domain` 等技术搭配豁免）；`from A to B (C, P%)` 须满足 `C≈A−B`、`P≈C/A`（容差 0.5%）；`% frozen-source: <path> sha256:<64hex>` 必须与源文件一致；含 ≥3 个数的 `quote` 必须声明溯源；含 ≥12 个数的表必须写 `frozen-source`（可带 sha256）或 `frozen-source: manual`，戳在表前 8 行内或表体内部皆可；claim 映射表的"信中数字"必须等于冻结键（只在 `求解/` 内找表，没有 `求解/` 时只看 `论文/`，不向兄弟目录递归）。数字核对只扫 `论文.tex` 及其 `\input`/`\include` 引用的分章文件，未被引用的旧草稿不参与（`\input{0.摘要}` 这类带点号的文件名按字符串补 `.tex`，不会被 `with_suffix` 误解析成 `0.tex`）。溯源戳在项目根目录执行 `python "$env:USERPROFILE\.dsh\skills\apmcm-a\scripts\freeze_stamp.py" 求解\问题2\结果\表5.csv` 生成，粘在表/引文上一行。
 
 ## 能力覆盖
 

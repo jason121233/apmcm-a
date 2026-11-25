@@ -1,5 +1,44 @@
 # Changelog
 
+## v1.2.2 — 2026-11-25
+
+拿 `dsh-ultramath` 0.7.4 的深度审查报告（P0 11 / P1 13 / P2 5 / P3 6，共 35 条）逐条对照本包，修掉其中**同构且真实存在**的 12 条；其余 17 条经核实不适用（本包没有 report/attack 循环、evidence 命令白名单、`check_ai_taste`、`auditSkillTree`、`presets`、Node 版 `validate-package.mjs` 等对应物）。不改设计意图、目录结构与阈值数值。
+
+### Fixed
+
+- **claim 搜索越界（对照 C 的 P0-11）** — `consistency._check_claims` 原先在没有 `求解/` 时退回 `workspace.rglob("*.csv")`，论文放在 `%TEMP%` 或共享目录时会把**别的项目**残留的 `letter_claims.csv` / `冻结数字.json` 当本项目产物，报出并不存在的"冻结键不存在"。现只认 `<工作区>/求解/`，没有则只看论文目录本身；论文目录内的映射表照查。
+- **`\input` 后缀误判（对照 C 的 P1-13）** — `candidate.with_suffix(".tex")` 会把 `\input{0.摘要}` 解析成 `0.tex`（把 `.摘要` 当成后缀），整章被跳过、判据静默漏检。改为按字符串补 `.tex`；`iter_tex_files()` 公开，供 `verify_a` 复用。
+- **阈值静默回落（对照 C 的 P0-8）** — `_load_cfg` 遇到 JSON 解析失败/顶层非对象时静默用内置默认，改过 `awardScore=90` 也会被悄悄换回 85。现在约定位置**无文件**不报警，文件**存在但坏了**打 stderr `[WARN]` 并在报告加 `config` WARN，仍用默认值。
+- **代码类假通过（对照 C 的 P0-4）** — `check_artifacts` 原先对 `求解/**/*.py` 只查文件在，语法都过不了也算过；现在 `compile()` 语法检查（`SyntaxError` → FAIL）、仍是 `raise NotImplementedError` 骨架（含"在此实现你的模型"）→ FAIL、结果 CSV 只有表头或全空 → FAIL。
+- **评分卡校验缺口（对照 C 的 P0-10 / P1-23）** — 新增：三席维度名必须一致（不一致 → FAIL，否则"同维极差"无从比较）；award 档要求**该席无单维 < floor**（总分 88 但写作 50 只按 pass 计并告警）；两席评分向量完全相同 → WARN（核对独立性）；`seat` 字段与文件名不符 → WARN。`score` 为 NaN/Inf/字符串/布尔时由既有 0–100 判定拒绝（`0 <= nan <= 100` 为假），错误文案改为"finite number in 0-100"。
+- **摘要锚点（对照 C 的 P1-12）** — 锚点扩为 `Summary|Abstract|摘要` 标题与 `abstract|summary` 环境；摘要块先剥掉 `\input`、`\vspace`、`\ref`、`\cite` 等"参数永不是数字"的命令再取数，避免 `0.摘要`、`1em` 被当数字做近似比对。
+- **数字核对范围** — `check_numbers` 改为只扫主文件 + `\input` 链（无 `论文.tex` 时退回全部 `.tex`），旧草稿里残留的旧数不再能把缺失值"补"上。
+- **编码与行尾（对照 C 的 P1-9 / P2-25）** — `read_text` / `_read_text` 统一 `UTF-8(BOM) → GB18030 → GBK`，并归一化 `\r\n`/`\r` → `\n`；新增 `.gitattributes`（`* text=auto eol=lf` + 二进制标记），Windows 下 `core.autocrlf=true` 不再改写行尾。
+- **证据目录空转** — `check_evidence` 把 `README.md` 排除在证据之外（模板 `templates/求解/验证/README.md` 自带说明，不能被当成"已有证据"而直接 PASS）。
+- **LaTeX 日志** — 新增重复 label（`Label ... multiply defined`）WARN，避免 `\ref` 指错位置却全绿。
+- **`--root` 误用提示** — 目录既无 `求解/` 又无 `论文/` 时，若子目录里有，报错信息直接给 `did you mean --root <子目录>`。
+
+### Added
+
+- `templates/求解/验证/README.md` — Phase 2.5 证据的目录骨架与各型数据列（A1/A2/A3/A5），补上"交付清单要求 `求解/验证/` 但没人生产"的断链。
+- `.gitattributes` — LF 归一 + 二进制标记。
+- `scripts/tests/test_package.py`（8 项）— 版本三载体一致（thresholds/SKILL/CHANGELOG/README）、必需文件齐全、模型库 A01–A18 连续且非空、`\ph{}` 闭合、文档里的 `scripts/*.py` 路径真实存在、模板不含门禁残留词、测试文件的 `__main__` 在末尾、`.gitattributes` 生效。
+- `test_consistency.py` 新增 4 项 — 兄弟目录 claim 污染必须忽略、论文目录内 claim 照查、`\input{0.摘要}` 点号文件名可解析、`iter_tex_files` 追踪 `\input` 链。
+
+### Changed
+
+- `SKILL.md` §3：Phase 2 门禁写清"`compile()` 语法检查 + 产物非空"，Phase 4 写清"award 要求该席无单维 <70 + 三席维度名一致"；§7 交付清单指向 `templates/求解/验证/README.md`；阈值加载行为、数字核对范围、claim 搜索范围同步。
+- `README.md`：门禁表 review 行、`solve` 阶段说明、阈值损坏行为、claim/`\input` 解析细节、测试项数（39 + 8）。
+- `templates/审稿/评分卡.md` §3：award 条件补"该席无单维 <70"，补维度名一致与"两席同分核对独立性"。
+- 版本号 1.2.1 → 1.2.2（`values/thresholds.json`、`SKILL.md` metadata、`README.md`、本文件）；阈值数值一个未改。
+
+### Verified
+
+- `python -m unittest discover -s scripts/tests` → **47 passed**（39 consistency + 8 package）。
+- 端到端夹具 `%TEMP%\apmcm_a_e2e`（四阶段）：`frame/solve/paper/review` 全 exit 0；本轮新增的 award 细分只把 seat-c 的 `model=60` 从"award 档"降为"pass 档 + WARN"，仍 exit 0。
+- 反例复跑：兄弟目录 claim 污染旧版 FAIL / 新版 PASS；`\input{0.摘要}` 旧版漏检 / 新版 FAIL 并指到 `0.摘要.tex`；坏阈值文件新版多 `config` WARN；语法错/骨架桩/空结果 CSV 均 FAIL。
+- 中英模板 Tectonic 0.17 仍 3 页 0 error（模板未改）。
+
 ## v1.2.1 — 2026-11-25
 
 对 v1.2.0 的 42 个文件做全量深审，修规则冲突、实现与文档不一致、误报/漏报、模板示例数字不自洽。不改设计意图与目录结构。

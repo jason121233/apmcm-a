@@ -383,6 +383,52 @@ class ConsistencyTests(unittest.TestCase):
             self.assertEqual(result["status"], "FAIL")
             self.assertGreaterEqual(len(result["issues"]), 2)
 
+    # ── claim 搜索范围：不能越界到兄弟目录（C 题 0.7.4 的同类问题）──────────
+    def test_claim_sibling_directory_not_polluted(self) -> None:
+        """没有 <工作区>/求解/ 时只看论文目录；兄弟目录里别人的 claim 表与冻结数字必须忽略。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_paper(root, "\\section*{Summary}\nThe letter is 692 words.\n")
+            other = root / "别的项目"
+            other.mkdir()
+            (other / "letter_claims.csv").write_text('信中数字,冻结键\n"575 t",Q5.co2_saved_t\n', encoding="utf-8")
+            (other / "冻结数字.json").write_text('{"Q5": {"co2_saved_t": {"value": 134827.6}}}', encoding="utf-8")
+            state, detail = status(root)
+            self.assertEqual(state, "PASS", detail)
+
+    def test_claim_in_paper_dir_still_checked(self) -> None:
+        """论文目录自身的 claim 表仍要核对（没有 求解/ 的布局下）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paper = root / "论文"
+            paper.mkdir(parents=True)
+            (paper / "论文.tex").write_text("\\section*{Summary}\nThe letter is 692 words.\n", encoding="utf-8")
+            (paper / "冻结数字.json").write_text('{"Q5": {"co2_saved_t": {"value": 134827.6}}}', encoding="utf-8")
+            (paper / "letter_claims.csv").write_text('信中数字,冻结键\n"133,284 t",Q5.co2_saved_t\n', encoding="utf-8")
+            state, detail = status(root)
+            self.assertEqual(state, "FAIL")
+            self.assertIn("133,284", detail)
+
+    # ── \input 文件解析：带点号的文件名不能靠 with_suffix ──────────────────
+    def test_dotted_input_filename_resolved(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_paper(root, "\\documentclass{article}\n\\begin{document}\n\\input{0.摘要}\n\\end{document}\n")
+            (root / "论文" / "0.摘要.tex").write_text("fully electrified at 50.07\\%\n", encoding="utf-8")
+            state, detail = status(root)
+            self.assertEqual(state, "FAIL")
+            self.assertIn("0.摘要.tex", detail)
+
+    def test_iter_tex_files_public(self) -> None:
+        from consistency import iter_tex_files
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write_paper(root, "\\input{chapters/intro}\n")
+            (root / "论文" / "chapters").mkdir()
+            (root / "论文" / "chapters" / "intro.tex").write_text("intro\n", encoding="utf-8")
+            names = [p.name for p in iter_tex_files(root / "论文")]
+            self.assertEqual(names, ["论文.tex", "intro.tex"])
+
 
 if __name__ == "__main__":
     unittest.main()
