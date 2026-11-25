@@ -103,6 +103,39 @@ class ConsistencyTests(unittest.TestCase):
             self.assertEqual(state, "FAIL")
             self.assertIn("50", detail)
 
+    def test_chinese_technical_collocations_exempt(self) -> None:
+        """工程惯用语里的"完全"不是完整性断言（同句出现 <95% 也不该 FAIL）。"""
+        for phrase in ("完全发展湍流中，换热效率提升 50.07\\%。",
+                       "完全匹配层吸收了 50.07\\% 的反射波。",
+                       "完全燃烧工况下锅炉热效率为 50.07\\%。",
+                       "完全弹性碰撞后动能损失 50.07\\%。",
+                       "满负荷运行时耗油率下降 50.07\\%。"):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                write_paper(root, phrase + "\n")
+                state, detail = status(root)
+                self.assertEqual(state, "PASS", f"{phrase} -> {detail}")
+
+    def test_english_technical_collocations_exempt(self) -> None:
+        for phrase in ("Fully developed flow raises the Nusselt number by 50.07\\%.",
+                       "A perfectly matched layer absorbs 50.07\\% of the reflection.",
+                       "Complete combustion at 50.07\\% excess air is assumed."):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                write_paper(root, phrase + "\n")
+                state, detail = status(root)
+                self.assertEqual(state, "PASS", f"{phrase} -> {detail}")
+
+    def test_true_positive_survives_exemptions(self) -> None:
+        """豁免只针对技术搭配：真正的"完整性断言 + 未达标百分数"仍必须 FAIL。"""
+        for phrase in ("该系统已实现完全电气化，但覆盖率仅 50.07\\%。",
+                       "The fleet is fully electrified at 50.07\\% coverage."):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                write_paper(root, phrase + "\n")
+                state, detail = status(root)
+                self.assertEqual(state, "FAIL", f"{phrase} -> {detail}")
+
     def test_code_block_ignored(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -428,6 +461,32 @@ class ConsistencyTests(unittest.TestCase):
             (root / "论文" / "chapters" / "intro.tex").write_text("intro\n", encoding="utf-8")
             names = [p.name for p in iter_tex_files(root / "论文")]
             self.assertEqual(names, ["论文.tex", "intro.tex"])
+
+    def test_all_six_criteria_fire_through_public_entry(self) -> None:
+        """六条判据必须都能从公开入口触发：只在辅助函数里生效的规则等于死规则。
+
+        （对应 ultramath 0.7.5 的教训：段落规则在 CLI 路径上永远返回 0。）
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paper = root / "论文"
+            paper.mkdir(parents=True)
+            (paper / "数据.csv").write_text("x,y\n1,2\n", encoding="utf-8")
+            body = (
+                "fully electrified at 50.07\\%\n"
+                "from 529,241.7 to 395,957.6 (134,827.6, 25.5\\%)\n"
+                "% frozen-source: 数据.csv sha256:" + "0" * 64 + "\n"
+                + "\n" * 10
+                + BIG_TABLE
+                + "\\begin{quote}\n123.4  567.8  901.2\n\\end{quote}\n"
+            )
+            (paper / "论文.tex").write_text(body, encoding="utf-8")
+            (paper / "冻结数字.json").write_text('{"Q5": {"co2_saved_t": {"value": 134827.6}}}', encoding="utf-8")
+            (paper / "letter_claims.csv").write_text('信中数字,冻结键\n"133,284 t",Q5.co2_saved_t\n', encoding="utf-8")
+            result = check_consistency(paper, None, root)
+            joined = "\n".join(str(i) for i in result["issues"])
+            for marker in ("绝对化措辞", "区间算术不符", "sha256 不匹配", "引文含", "表格含", "不符"):
+                self.assertIn(marker, joined, f"criterion missing: {marker}\n{joined}")
 
 
 if __name__ == "__main__":

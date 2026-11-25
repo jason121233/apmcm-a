@@ -4,7 +4,7 @@ APMCM（亚太杯）**A 题专用**求解技能：图像 / 物理机理（流体
 
 私有仓库：<https://gitee.com/james-w/apmcm-a>（`master` 分支）。
 
-给 DSH（DeepSeek Harness）用；与通用技能 `ultramath` 互补——`ultramath` 管全竞赛通用流程，本技能管 A 题专属的判型、指标、验证与写作。当前版本 **v1.2.3**（变更见 `CHANGELOG.md`）。
+给 DSH（DeepSeek Harness）用；与通用技能 `ultramath` 互补——`ultramath` 管全竞赛通用流程，本技能管 A 题专属的判型、指标、验证与写作。当前版本 **v1.2.4**（变更见 `CHANGELOG.md`）。
 
 ## 安装
 
@@ -32,7 +32,7 @@ apmcm-a/
 │   ├── consistency.py     # 跨位置一致性六判据（绝对化/区间/溯源/引文/大表/claim）
 │   ├── freeze_stamp.py    # 生成 frozen-source 溯源戳
 │   ├── image_metrics.py   # PSNR/SSIM/熵/AG/对比度/色彩丰富度 批处理
-│   └── tests/             # 51 项回归（consistency 39 / 包级 8 / CLI 4）
+│   └── tests/             # 55 项回归（consistency 43 / 包级 8 / CLI 4）
 └── values/thresholds.json # 阈值唯一来源
 ```
 
@@ -81,7 +81,7 @@ python "$env:USERPROFILE\.dsh\skills\apmcm-a\scripts\verify_a.py" --root <项目
 
 阈值文件缺失时用内置默认值（不报警）；文件存在但 JSON 坏了，会打 `[WARN]` 并在报告里加一条 `config` 告警，仍然用默认值——不会因为写错一个逗号就悄悄换掉判定口径。
 
-`consistency` 的六个判据：`full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面` 不得与 0–95% 的百分数同句（`full rank`、`full width`、`fully connected`、`entire domain` 等技术搭配豁免）；`from A to B (C, P%)` 须满足 `C≈A−B`、`P≈C/A`（容差 0.5%）；`% frozen-source: <path> sha256:<64hex>` 必须与源文件一致；含 ≥3 个数的 `quote` 必须声明溯源；含 ≥12 个数的表必须写 `frozen-source`（可带 sha256）或 `frozen-source: manual`，戳在表前 8 行内或表体内部皆可；claim 映射表的"信中数字"必须等于冻结键（只在 `求解/` 内找表，没有 `求解/` 时只看 `论文/`，不向兄弟目录递归）。数字核对只扫 `论文.tex` 及其 `\input`/`\include` 引用的分章文件，未被引用的旧草稿不参与（`\input{0.摘要}` 这类带点号的文件名按字符串补 `.tex`，不会被 `with_suffix` 误解析成 `0.tex`）。溯源戳在项目根目录执行 `python "$env:USERPROFILE\.dsh\skills\apmcm-a\scripts\freeze_stamp.py" 求解\问题2\结果\表5.csv` 生成，粘在表/引文上一行。
+`consistency` 的六个判据：`full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面` 不得与 0–95% 的百分数同句（只豁免多词技术搭配：`full rank`/`full width`/`fully connected`/`fully developed`/`perfectly matched`/`entire domain`、`完全发展`/`完全匹配层`/`完全燃烧`/`满负荷` 等；`fully electrified`、`完全电气化` 不豁免）；`from A to B (C, P%)` 须满足 `C≈A−B`、`P≈C/A`（容差 0.5%）；`% frozen-source: <path> sha256:<64hex>` 必须与源文件一致；含 ≥3 个数的 `quote` 必须声明溯源；含 ≥12 个数的表必须写 `frozen-source`（可带 sha256）或 `frozen-source: manual`，戳在表前 8 行内或表体内部皆可；claim 映射表的"信中数字"必须等于冻结键（只在 `求解/` 内找表，没有 `求解/` 时只看 `论文/`，不向兄弟目录递归）。数字核对只扫 `论文.tex` 及其 `\input`/`\include` 引用的分章文件，未被引用的旧草稿不参与（`\input{0.摘要}` 这类带点号的文件名按字符串补 `.tex`，不会被 `with_suffix` 误解析成 `0.tex`）。溯源戳在项目根目录执行 `python "$env:USERPROFILE\.dsh\skills\apmcm-a\scripts\freeze_stamp.py" 求解\问题2\结果\表5.csv` 生成，粘在表/引文上一行。
 
 ## 能力覆盖
 

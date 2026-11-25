@@ -1,6 +1,6 @@
 {
   "$comment": "apmcm-a 阈值唯一来源。SKILL.md / 模型库 / scripts 只引用此处，冲突以此为准。标注 [gate] 的键由 scripts/verify_a.py 自动执行；未标注的是写作/审查口径，门禁不自动校验，由三席评审核对。",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "compile": {
     "runs": 2,
     "maxErrorLines": 0,

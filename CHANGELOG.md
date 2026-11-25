@@ -1,5 +1,37 @@
 # Changelog
 
+## v1.2.4 — 2026-11-25
+
+对照 `dsh-ultramath` 的 0.7.5 补修（`4e298d7`）：两个真 bug（段落规则在 CLI 路径上恒返回 0、混合语言假绿）+ 一处表述失实。A 题逐条核查，**结构上 2 条 N/A**，但"表述失实"这条本包也有，连带修掉一处同类误杀。
+
+### 对照结论
+
+| 4e298d7 的问题 | A 题判定 | 依据 |
+|---|---|---|
+| `extract_prose_en` 丢空行 → 段落规则在真实提取路径上永远返回 0 | 不适用（纪律已落地） | 本包没有段落统计/文风打分，`consistency` 的句子窗按句末标点切（`_sentences`），与段落边界无关。但"规则只在辅助函数里生效"的同类风险，已用 `test_all_six_criteria_fire_through_public_entry` 固化：六条判据必须都能从公开入口 `check_consistency()` 触发 |
+| 中文优先 → 英文论文夹少量中文即被整体判中文、100 分假绿 | 不适用 | 本包无语言路由；中英模板共用同一套判据，`check_numbers` 的摘要锚点同时认 `Summary`/`摘要`/`Abstract`，不存在"某种语言优先"的整体误判 |
+| "测完"说成已过真实语料验证 | **本包有同类** | v1.2.2 写"中英模板仍 3 页 0 error（模板未改）"——那是推断，未重跑。本轮实跑 Tectonic 0.17：`论文_en.tex` 3 页 0 error、`论文_zh.tex` 3 页 0 error，现为实测 |
+
+### Fixed
+
+- **绝对化措辞的技术搭配豁免不完整（同类误杀）** — 原豁免只有英文 12 个搭配，`完全发展湍流`、`完全匹配层`、`完全燃烧`、`完全弹性碰撞`、`满负荷`、`fully developed`、`perfectly matched`、`complete combustion` 这类工程惯用语一旦与 <95% 的数同句就误杀（如"完全发展湍流中换热效率提升 50.07%"）。现豁免表只收**多词固定搭配**：英文补 `fully developed/turbulent/mixed/resolved/coupled`、`perfectly matched/mixed/conducting`、`complete combustion/mixing/fusion`、`completely mixed/developed`、`full load/field/length/color`；中文补 `完全发展/完全湍流/完全混合/完全燃烧/完全弹性/完全非弹性/完全匹配层/完全二部图/完全图/完全偏振/完全相干/完全润湿/满负荷`。真断言（`fully electrified`、`完全电气化`）不豁免，测试成对守住。
+
+### Added
+
+- consistency 新增 4 项：中文技术搭配豁免 5 例、英文技术搭配豁免 3 例、真断言在豁免扩充后仍 FAIL 2 例、六判据公开入口齐发 1 项。
+
+### Changed
+
+- SKILL §5 ① 与 README consistency 段：豁免口径改为"只豁免多词固定搭配"并列出中英文清单，避免被当成"看到 full 就放行"。
+- 版本 1.2.3 → 1.2.4；阈值数值未动。
+
+### Verified（全部为本轮实跑）
+
+- `python -m unittest discover -s scripts/tests` → **55 passed**（consistency 43 / 包级 8 / CLI 4）。
+- Tectonic 0.17 实编译两套模板：`论文_en.tex` **3 页 0 error**、`论文_zh.tex` **3 页 0 error**（日志 `^!` 计数为 0）。
+- 四阶段端到端夹具仍全 exit 0；11 组旧反例仍全 exit 1。
+- 豁免扩充后回归确认：`完全发展湍流…50.07%` PASS、`完全匹配层…50.07%` PASS、`完全电气化…覆盖率 50.07%` 仍 FAIL。
+
 ## v1.2.3 — 2026-11-25
 
 对照 `dsh-ultramath` 0.7.5（`49e9833`）的四项改动逐条核查本包：**4 条均不适用**（证据见下），但其中一条的**原则**在 A 题有对应缺口，已落地。

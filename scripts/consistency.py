@@ -38,13 +38,21 @@ _ABSOLUTE = re.compile(
     r"|全部|完全|彻底|全面",
     re.IGNORECASE,
 )
-# 技术搭配豁免：这些短语里的 full/complete/entire 不是"完整性断言"
+# 技术搭配豁免：这些短语里的 full/complete/entire/完全 不是"完整性断言"。
+# 只收多词固定搭配（不收 robust/holistic 这类合法单字），中文侧收工程惯用语，
+# 否则"完全发展湍流"、"完全匹配层"、"完全燃烧工况"这类句子会因同句有 <95% 的数而误杀。
 _ABSOLUTE_EXEMPT = re.compile(
     r"(?<![A-Za-z])full[- ]?(?:rank|width|order|resolution|scale|sample|batch|sweep|space"
-    r"|field[- ]?of[- ]?view)(?![A-Za-z])"
-    r"|(?<![A-Za-z])fully[- ]?(?:connected|convolutional|differentiable|implicit)(?![A-Za-z])"
-    r"|(?<![A-Za-z])complete[- ]?(?:graph|basis|square|pivot|convergence|link)(?![A-Za-z])"
-    r"|(?<![A-Za-z])entire[- ]?(?:domain|grid|interval|dataset)(?![A-Za-z])",
+    r"|field[- ]?of[- ]?view|field|load|length|color)(?![A-Za-z])"
+    r"|(?<![A-Za-z])fully[- ]?(?:connected|convolutional|differentiable|implicit|developed"
+    r"|turbulent|mixed|resolved|coupled)(?![A-Za-z])"
+    r"|(?<![A-Za-z])complete[- ]?(?:graph|basis|square|pivot|convergence|link|combustion"
+    r"|mixing|fusion)(?![A-Za-z])"
+    r"|(?<![A-Za-z])completely[- ]?(?:mixed|developed)(?![A-Za-z])"
+    r"|(?<![A-Za-z])perfectly[- ]?(?:matched|mixed|conducting)(?![A-Za-z])"
+    r"|(?<![A-Za-z])entire[- ]?(?:domain|grid|interval|dataset)(?![A-Za-z])"
+    r"|完全发展|完全湍流|完全混合|完全燃烧|完全弹性|完全非弹性|完全匹配层|完全二部图|完全图"
+    r"|完全偏振|完全相干|完全润湿|满负荷",
     re.IGNORECASE,
 )
 _PERCENT = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*\\?%")
