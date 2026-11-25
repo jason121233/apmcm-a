@@ -2,7 +2,7 @@
 
 ## v1.2.2 — 2026-11-25
 
-拿 `dsh-ultramath` 0.7.4 的深度审查报告（P0 11 / P1 13 / P2 5 / P3 6，共 35 条）逐条对照本包，修掉其中**同构且真实存在**的 12 条；其余 17 条经核实不适用（本包没有 report/attack 循环、evidence 命令白名单、`check_ai_taste`、`auditSkillTree`、`presets`、Node 版 `validate-package.mjs` 等对应物）。不改设计意图、目录结构与阈值数值。
+拿 `dsh-ultramath` 0.7.4 的深度审查报告（P0 11 / P1 13 / P2 5 / P3 6，共 35 条）逐条对照本包：**13 条同构且真实存在（P0-9 只命中"源码编码"这半条），已修**；其余 22 条经核实不适用——本包没有证据白名单/仲裁（P0-1/2）、评审闭环账本（P0-3）、`check_ai_taste`（P0-5）、verifier-report（P1-14）、`auditSkillTree`（P1-15）、锁与 retire（P1-16/17）、`GIT_*` 子进程（P1-18）、`freeze_stamp` 迁移（P1-19）、`presets`（P1-21/22）、benchmarks（P2-28、P3-31）、`TROUBLESHOOTING`/`ARCHITECTURE`（P3-32/34）、Node 版 `validate-package.mjs`（P1-24 的机制，判据已由 `test_package.py` 覆盖）；另有几条 A 题本就满足（`--expect` 上限语义 P0-6、`\input` 递归 P1-13 前半、BOM/GBK 兼容 P1-20、测试用 `Path` P2-27、`__main__` 在末尾 P2-29）。不改设计意图、目录结构与阈值数值。
 
 ### Fixed
 
@@ -13,7 +13,7 @@
 - **评分卡校验缺口（对照 C 的 P0-10 / P1-23）** — 新增：三席维度名必须一致（不一致 → FAIL，否则"同维极差"无从比较）；award 档要求**该席无单维 < floor**（总分 88 但写作 50 只按 pass 计并告警）；两席评分向量完全相同 → WARN（核对独立性）；`seat` 字段与文件名不符 → WARN。`score` 为 NaN/Inf/字符串/布尔时由既有 0–100 判定拒绝（`0 <= nan <= 100` 为假），错误文案改为"finite number in 0-100"。
 - **摘要锚点（对照 C 的 P1-12）** — 锚点扩为 `Summary|Abstract|摘要` 标题与 `abstract|summary` 环境；摘要块先剥掉 `\input`、`\vspace`、`\ref`、`\cite` 等"参数永不是数字"的命令再取数，避免 `0.摘要`、`1em` 被当数字做近似比对。
 - **数字核对范围** — `check_numbers` 改为只扫主文件 + `\input` 链（无 `论文.tex` 时退回全部 `.tex`），旧草稿里残留的旧数不再能把缺失值"补"上。
-- **编码与行尾（对照 C 的 P1-9 / P2-25）** — `read_text` / `_read_text` 统一 `UTF-8(BOM) → GB18030 → GBK`，并归一化 `\r\n`/`\r` → `\n`；新增 `.gitattributes`（`* text=auto eol=lf` + 二进制标记），Windows 下 `core.autocrlf=true` 不再改写行尾。
+- **编码与行尾（对照 C 的 P0-9 后半 / P2-25）** — `read_text` / `_read_text` 统一 `UTF-8(BOM) → GB18030 → GBK`，并归一化 `\r\n`/`\r` → `\n`；新增 `.gitattributes`（`* text=auto eol=lf` + 二进制标记），Windows 下 `core.autocrlf=true` 不再改写行尾。
 - **证据目录空转** — `check_evidence` 把 `README.md` 排除在证据之外（模板 `templates/求解/验证/README.md` 自带说明，不能被当成"已有证据"而直接 PASS）。
 - **LaTeX 日志** — 新增重复 label（`Label ... multiply defined`）WARN，避免 `\ref` 指错位置却全绿。
 - **`--root` 误用提示** — 目录既无 `求解/` 又无 `论文/` 时，若子目录里有，报错信息直接给 `did you mean --root <子目录>`。
@@ -22,7 +22,7 @@
 
 - `templates/求解/验证/README.md` — Phase 2.5 证据的目录骨架与各型数据列（A1/A2/A3/A5），补上"交付清单要求 `求解/验证/` 但没人生产"的断链。
 - `.gitattributes` — LF 归一 + 二进制标记。
-- `scripts/tests/test_package.py`（8 项）— 版本三载体一致（thresholds/SKILL/CHANGELOG/README）、必需文件齐全、模型库 A01–A18 连续且非空、`\ph{}` 闭合、文档里的 `scripts/*.py` 路径真实存在、模板不含门禁残留词、测试文件的 `__main__` 在末尾、`.gitattributes` 生效。
+- `scripts/tests/test_package.py`（8 项，对照 C 的 P1-24 / P3-35 / P1-15 的判据）— 版本三载体一致（thresholds/SKILL/CHANGELOG/README）、必需文件齐全、模型库 A01–A18 连续且非空、`\ph{}` 闭合、文档里的 `scripts/*.py` 路径真实存在、模板不含门禁残留词、测试文件的 `__main__` 在末尾、`.gitattributes` 生效。
 - `test_consistency.py` 新增 4 项 — 兄弟目录 claim 污染必须忽略、论文目录内 claim 照查、`\input{0.摘要}` 点号文件名可解析、`iter_tex_files` 追踪 `\input` 链。
 
 ### Changed
