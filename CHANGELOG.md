@@ -1,5 +1,40 @@
 # Changelog
 
+## v1.2.3 — 2026-11-25
+
+对照 `dsh-ultramath` 0.7.5（`49e9833`）的四项改动逐条核查本包：**4 条均不适用**（证据见下），但其中一条的**原则**在 A 题有对应缺口，已落地。
+
+### 对照结论（4 条 N/A，写明依据以免下轮重查）
+
+| 0.7.5 改动 | A 题判定 | 依据 |
+|---|---|---|
+| `check_ai_taste` 英文真正判定 | 不适用 | 本包 10 项检查里没有 `ai_taste`（`ALL_CHECKS` 无此项），无中英文语言路由可修 |
+| `gates.py paper` 与 `verify_all` 同口径、非 paper 传 `--soft` → exit 2 | 不适用（原则适用） | 本包只有 `verify_a.py` 单一入口，`consistency.py` 无 CLI，不存在两套判定分歧；但"开关不得静默失效"已落到 `--allow-missing` |
+| 文档/预设/版本同步 | 部分适用 | 本包无 `presets`；实际缺口是 `--allow-missing` 从未写进 SKILL/README → 本轮补齐 |
+| bench 自检把 `find_spec("PIL")` 当依赖 | 不适用 | `verify_a.py` 用 `from PIL import Image` 真实 import（缺依赖 → SKIP + 退出码 3），`image_metrics.py` 同；无桩可骗过 |
+| 顺带修的"按 `\n` 切句劈碎整句" | 不适用 | `consistency._sentences` 按句末标点切（`[。！？]|[.!?](?=\s+[A-Z0-9\\(])`），硬换行落在句内不影响判定 |
+
+### Fixed
+
+- **`--allow-missing` 在无效阶段静默** — 该开关四项各有生效阶段（`compile`/`numbers` 自 `paper`，`units`/`figures` 自 `solve`）；在更早阶段传入原本是空操作、无任何提示，容易误以为"已免除"。现给一条 `config` WARN：`--allow-missing compile has no effect at phase 'frame'; the exempted check starts at phase 'paper'`。不升级为 exit 2，因为跨阶段共用一条命令行是合理用法。
+- **文档可执行性** — SKILL §5 里 `freeze_stamp.py` 示例多了一个引号（`...表5.csv"`），照抄会拼出错误路径；已删。
+
+### Added
+
+- `scripts/tests/test_verify_cli.py`（4 项）— 无效阶段 `--allow-missing` 必须留 WARN、有效阶段不多嘴、`--root` 指错层给 `did you mean`、`--seats 0` 拒绝。
+- SKILL §5 补 `--allow-missing` / `--skip` 的语义与生效阶段（此前只在 `--help` 里）。
+
+### Changed
+
+- 版本 1.2.2 → 1.2.3（thresholds / SKILL metadata / README / 本文件）；阈值数值未动。
+- README 测试项数改为 51（consistency 39 / 包级 8 / CLI 4）；`test_package.py` 必需文件清单加入 CLI 测试。
+
+### Verified
+
+- `python -m unittest discover -s scripts/tests` → **51 passed**。
+- 端到端夹具四阶段仍全 exit 0；11 组旧反例仍全 exit 1。
+- 阈值文件损坏、兄弟目录 claim 污染、`\input{0.摘要}` 等 v1.2.2 判据复跑无回归。
+
 ## v1.2.2 — 2026-11-25
 
 拿 `dsh-ultramath` 0.7.4 的深度审查报告（P0 11 / P1 13 / P2 5 / P3 6，共 35 条）逐条对照本包：**13 条同构且真实存在（P0-9 只命中"源码编码"这半条），已修**；其余 22 条经核实不适用——本包没有证据白名单/仲裁（P0-1/2）、评审闭环账本（P0-3）、`check_ai_taste`（P0-5）、verifier-report（P1-14）、`auditSkillTree`（P1-15）、锁与 retire（P1-16/17）、`GIT_*` 子进程（P1-18）、`freeze_stamp` 迁移（P1-19）、`presets`（P1-21/22）、benchmarks（P2-28、P3-31）、`TROUBLESHOOTING`/`ARCHITECTURE`（P3-32/34）、Node 版 `validate-package.mjs`（P1-24 的机制，判据已由 `test_package.py` 覆盖）；另有几条 A 题本就满足（`--expect` 上限语义 P0-6、`\input` 递归 P1-13 前半、BOM/GBK 兼容 P1-20、测试用 `Path` P2-27、`__main__` 在末尾 P2-29）。不改设计意图、目录结构与阈值数值。

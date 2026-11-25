@@ -17,7 +17,7 @@ REQUIRED = [
     "SKILL.md", "README.md", "CHANGELOG.md", "LICENSE", ".gitignore", ".gitattributes",
     "values/thresholds.json",
     "scripts/verify_a.py", "scripts/consistency.py", "scripts/freeze_stamp.py", "scripts/image_metrics.py",
-    "scripts/tests/test_consistency.py", "scripts/tests/test_package.py",
+    "scripts/tests/test_consistency.py", "scripts/tests/test_package.py", "scripts/tests/test_verify_cli.py",
     "templates/论文/论文_en.tex", "templates/论文/论文_zh.tex", "templates/论文/README.md",
     "templates/审稿/评分卡.md",
     "templates/求解/数据核检表.md", "templates/求解/符号与单位表.md", "templates/求解/参数来源表.csv",

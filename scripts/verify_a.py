@@ -33,6 +33,10 @@ MIN_PHASE = {"artifacts": "frame", "placeholders": "frame", "units": "solve", "m
              "figures": "solve", "numbers": "paper", "latex": "paper", "evidence": "paper",
              "consistency": "paper", "review": "review"}
 
+# --allow-missing 的每一项只在某个阶段起效；在更早的阶段传进来是空操作，
+# 必须说一声，不能让人以为"已免除"（同 ultramath 0.7.5 的 --soft 不得静默忽略）
+ALLOW_MISSING_PHASE = {"compile": "paper", "numbers": "paper", "units": "solve", "figures": "solve"}
+
 TEXT_SUFFIX = {".md", ".tex", ".csv", ".json", ".py", ".txt"}
 SKIP_DIRS = {".git", "__pycache__", "templates", "模型库", "scripts", "values", "node_modules"}
 
@@ -623,6 +627,11 @@ def main(argv: list[str] | None = None) -> int:
     rep = Report()
     if CFG_WARNING:
         rep.add("config", "WARN", CFG_WARNING)
+    for item in args.allow_missing:
+        needed = ALLOW_MISSING_PHASE.get(item)
+        if needed and PHASES[args.phase] < PHASES[needed]:
+            rep.add("config", "WARN", f"--allow-missing {item} has no effect at phase "
+                                      f"'{args.phase}'; the exempted check starts at phase '{needed}'")
     phase = args.phase
     checks = [
         ("artifacts", lambda: check_artifacts(root, phase, args.allow_missing, rep)),

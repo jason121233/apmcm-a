@@ -2,7 +2,7 @@
 name: apmcm-a
 description: "亚太杯 APMCM A 题专用求解技能——用户贴出 APMCM/亚太赛 A 题、要求做图像增强或识别、物理机理（流体/传热/结构/航空）、几何外形优化、路径规划/调度等离散优化、曲线拟合，或要按 A 题口径出结果、写英文论文、做评审时触发：先判型 A1 图像 / A2 机理 / A3 几何优化 / A4 混合 / A5 离散调度，再按五阶段门禁推进，指标口径与验证方式按 A 题加严。"
 metadata:
-  version: "1.2.2"
+  version: "1.2.3"
   updated: "2026-11"
   tags: [APMCM, 亚太杯, A题, 图像处理, 机理建模, 流体, 传热, 结构, 航空, 外形优化, 路径规划, 调度优化, 曲线拟合, 英文论文]
 ---
@@ -72,13 +72,15 @@ python "$SKILL_ROOT/scripts/verify_a.py" --root . --phase review --json
 
 `--phase` 取 `frame|solve|paper|review`，逐级追加要求的产物；退出码 `0` 全过 / `1` 有阻断 / `2` 参数或工作区错误 / `3` 缺依赖（**3 不是通过**）。单智能体无法隔离三席时用 `--seats 1` 显式声明单席自评（权重、阈值、blocking 仍照查，并留一条 WARN），同时在修复记录写明。
 
+两个降级开关只用于**明确声明**的缺口，不是"跳过验收"：`--allow-missing compile|numbers|units|figures`（分别为缺 TeX/PDF、缺冻结数字、缺符号表、缺 DPI 工具）把对应项降为 WARN；`--skip <检查名>` 由调用方显式声明不可执行。`--allow-missing` 的四项各有生效阶段（`compile`/`numbers` 从 `paper` 起，`units`/`figures` 从 `solve` 起），在更早阶段传入是空操作，门禁会给一条 `config` WARN 说明"该项在此阶段不起作用"——不会让人误以为已免除。
+
 脚本启动时自动读 `$SKILL_ROOT/values/thresholds.json`：文件**缺失**才静默用内置默认值；文件**存在但解析失败**（括号/逗号写错、顶层不是对象）会在 stderr 打 `[WARN]` 并在报告里加一条 `config` WARN，仍用默认值——绝不会因为 JSON 坏了就悄悄换口径。要改口径改 JSON，不要改脚本常量。JSON 里标 `[gate]` 的键由门禁执行，其余是写作/审查口径（如 `optimization.*`、`fitting.*`、`verification.*`），由三席评审核对，门禁不自动校验。`--json` 输出机读报告（`consistency` 的 FAIL 项带完整 `extra` 列表），便于多题汇总。
 
 门禁按阶段启用：`frame` 只查产物+占位；`solve` 加查数据核检表/符号表/指标表/图片，并对 `求解/**/*.py` 做语法检查、对结果 CSV 抽出至少一行数据；`paper` 加查数字一致/LaTeX 日志/验证证据/跨位置一致性；`review` 加查三席评分卡。未到该阶段的检查标记 SKIP，不算失败。数字核对只扫主文件及其 `\input` 链（没有 `论文.tex` 时退回全部 `.tex`），避免一份过期草稿把缺失的数字"补"上。
 
 > ⚠️ `consistency` 防的是“单个数字都对、两处不是同一个数”，六判据与 `scripts/consistency.py` 一一对应：① `full/fully/complete/completely/entire/entirely/100%/全部/完全/彻底/全面` 与 0–95% 的百分数同句（把 50.07% 说成 full electrification）；`full rank`、`full width`、`fully connected`、`entire domain` 这类技术搭配豁免。② `from A to B (C, P%)` 的端点、差值、降幅不闭合（改 A 忘 C），容差 0.5%。③ 表/引文上方 `% frozen-source: <path> sha256:<64hex>` 与源文件哈希不一致（旧副本），路径相对 `论文/` 或项目根、可含空格。④ `quote` 块含 ≥3 个带千分位/小数的数却没声明溯源（手抄与生成文件分叉）。⑤ 含 ≥12 个数的 `table` / `table*` / `longtable` 必须写 `frozen-source`（可带 sha256）或 `frozen-source: manual`，戳放在表前 8 行内或表体内部皆可，两者皆无即 FAIL。⑥ claim 映射表（`letter_claims.csv` / `表18_信函数字核对.csv` / `claim映射表.csv`）的“信中数字”与冻结键不符（按信中小数位四舍五入比对）；搜索范围只认 `<工作区>/求解/`，没有 `求解/` 时只看 `论文/` 本身，绝不向兄弟目录递归（论文放在 %TEMP% 或共享目录时不会捞到别人项目的表）。
 >
-> 只检查主文件 `论文.tex` 及其 `\input`/`\include` 引用的分章文件；未被引用的旧草稿不参与。溯源码在项目根目录执行 `python "$SKILL_ROOT/scripts/freeze_stamp.py" 求解/问题2/结果/表5.csv"` 生成，粘在 `\begin{table}` / `\begin{quote}` 上一行；能整段嵌入生成文件的，优先 `\lstinputlisting` 而不是手抄。
+> 只检查主文件 `论文.tex` 及其 `\input`/`\include` 引用的分章文件；未被引用的旧草稿不参与。溯源码在项目根目录执行 `python "$SKILL_ROOT/scripts/freeze_stamp.py" 求解/问题2/结果/表5.csv` 生成，粘在 `\begin{table}` / `\begin{quote}` 上一行；能整段嵌入生成文件的，优先 `\lstinputlisting` 而不是手抄。
 
 **2026 英文赛时间表**（北京时间 11/26 06:00 – 11/30 09:00，约 99 小时）：
 

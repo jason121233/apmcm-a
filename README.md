@@ -4,7 +4,7 @@ APMCM（亚太杯）**A 题专用**求解技能：图像 / 物理机理（流体
 
 私有仓库：<https://gitee.com/james-w/apmcm-a>（`master` 分支）。
 
-给 DSH（DeepSeek Harness）用；与通用技能 `ultramath` 互补——`ultramath` 管全竞赛通用流程，本技能管 A 题专属的判型、指标、验证与写作。当前版本 **v1.2.2**（变更见 `CHANGELOG.md`）。
+给 DSH（DeepSeek Harness）用；与通用技能 `ultramath` 互补——`ultramath` 管全竞赛通用流程，本技能管 A 题专属的判型、指标、验证与写作。当前版本 **v1.2.3**（变更见 `CHANGELOG.md`）。
 
 ## 安装
 
@@ -32,7 +32,7 @@ apmcm-a/
 │   ├── consistency.py     # 跨位置一致性六判据（绝对化/区间/溯源/引文/大表/claim）
 │   ├── freeze_stamp.py    # 生成 frozen-source 溯源戳
 │   ├── image_metrics.py   # PSNR/SSIM/熵/AG/对比度/色彩丰富度 批处理
-│   └── tests/             # consistency 39 项 + 包级自检 8 项
+│   └── tests/             # 51 项回归（consistency 39 / 包级 8 / CLI 4）
 └── values/thresholds.json # 阈值唯一来源
 ```
 
